@@ -8,6 +8,10 @@ LalabasePlus::Engine.routes.draw do
     namespace :v1 do
       resource :me, only: :show, controller: 'me'
 
+      # R4 §1 — add/remove tag names on one ticket.
+      post 'tickets/:id/tags', to: 'ticket_tags#update'
+
+      # R2 — project configuration.
       resources :organisations, only: [] do
         resources :projects, only: :create, controller: 'projects'
       end

@@ -12,6 +12,7 @@ module LalabasePlus
     # Steps add their tool classes here, in their own commit, in plan order.
     module Registry
       MCP = [
+        LalabasePlus::Tools::SetTicketTags,
         LalabasePlus::Tools::CreateProject,
         LalabasePlus::Tools::UpdateProject
       ].freeze

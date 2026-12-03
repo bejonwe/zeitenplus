@@ -14,16 +14,13 @@ module PlusApiHelpers
 
   # A token whose reach is limited to the given projects of the organisation.
   def create_plus_project_token(user:, organisation:, projects:, read_only: false)
-    pat = build(:personal_access_token, user: user, organisations: [organisation],
-                                        project_scopes: { organisation => projects }, read_only: read_only)
-    pat.token_hash = nil
-    pat.token_prefix = nil
-    pat.generate_token!
-    pat
+    create_plus_token(user: user, organisation: organisation, read_only: read_only,
+                      project_scopes: { organisation => projects })
   end
 
-  def create_plus_token(user:, organisation:, read_only: true)
-    pat = build(:personal_access_token, user: user, organisations: [organisation], read_only: read_only)
+  def create_plus_token(user:, organisation:, read_only: true, project_scopes: {})
+    pat = build(:personal_access_token, user: user, organisations: [organisation], read_only: read_only,
+                                        project_scopes: project_scopes)
     pat.token_hash = nil
     pat.token_prefix = nil
     pat.generate_token!
