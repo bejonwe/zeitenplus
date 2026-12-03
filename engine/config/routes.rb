@@ -7,6 +7,7 @@ LalabasePlus::Engine.routes.draw do
   scope module: 'lalabase_plus/api' do
     namespace :v1 do
       resource :me, only: :show, controller: 'me'
+      resources :time_sessions, only: %i[index show update destroy]
     end
 
     # MCP+ — the core tool list plus the plus tools, same token, one server.
