@@ -2,6 +2,21 @@
 
 Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
 
+## 0.9.1 — S7.3 backfill start/end spans from descriptions (R1 §6)
+
+- `LalabasePlus::TimeSessions::SpanBackfill` reads a leading
+  `HH:MM–HH:MM · ` (en dash or hyphen, optional leading whitespace) from a
+  time entry's description and creates the `plus_time_session_spans` row only
+  when the parsed range equals the stored duration. The description is never
+  rewritten, an entry that already has a span is left alone, and nothing is
+  written without `apply`.
+- `bin/rails 'plus:time_sessions:backfill_spans[<organisation uuid>,1]'` runs
+  it (dry run by default, all organisations when the id is omitted). It prints
+  the scanned, matched, mismatched, unparsed, already-has-span and created
+  counts; an organisation id that is not a UUID or names no organisation
+  aborts. Reads `TimeSession.unscoped`, so soft-deleted entries are covered
+  for a later restore.
+
 ## 0.9.0 — S12 engine support for the n8n email pipeline (R8 option A)
 
 - `plus_external_refs` (organisation, polymorphic ticket/post, kind, value;
