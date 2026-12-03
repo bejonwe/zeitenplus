@@ -2,6 +2,33 @@
 
 Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
 
+## 0.11.0 — S3 ticket create with extras (R7)
+
+- `LalabasePlus::Tickets::CreateWithExtras` creates a ticket through the core
+  `Actors::SaveTicket` path with its own params: the initial status travels in
+  `custom_attributes` (as the web create does), `assignee_ids` through
+  SaveTicket's assignment sync. Tags are written by `Tickets::TagChange` inside
+  the SAME transaction, so a refused status, assignee, tag or a failed core
+  create leaves no ticket, assignment or tag behind.
+- Validation reuses the core: `Tickets::Change` parses the status text and the
+  assignee list (UUIDs or `"me"`, at most 50), the bulk catalogue's `SetSelect`
+  checks the project's status options, `Ticket#assignable_user_ids` checks the
+  people, `TagChange` checks the names. Refusals are `status_not_allowed`,
+  `assignee_not_allowed` and `tag_invalid`; the surfaces word them from the
+  engine's de/en locales.
+- `POST /api/plus/v1/projects/:project_id/tickets` accepts the core create fields
+  plus `assignee_ids`, `status` and `tags`, is idempotent, Pundit-authorized
+  (`:create?` on the built ticket, as the core create) and bounded by the token's
+  reach. 201 answers `{id, number, title, status, assignees, tags}`; a project
+  outside the token or of another organisation is 404, a read-only token 403.
+- MCP+ `create_ticket_plus` (project-scoped, mutating, record-authorized, hidden
+  from read-only tokens) shares the same rule and answer.
+- Activities, exactly: the ticket gets ONE `created` row, no `status_changed`
+  row (the status is part of the insert), and the core `TicketAssignmentSync`
+  adds one `assigned` row per assignee — the same rows the web create with
+  assignees writes. Tags record no activity, as the core tag write does not.
+  A refused call records nothing.
+
 ## 0.10.0 — S2 move ticket (R5)
 
 - `LalabasePlus::Tickets::MoveRequest` wraps `Actors::MoveTicket`: it resolves

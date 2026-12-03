@@ -24,6 +24,9 @@ en:
       name_invalid: "The project name is invalid."
       project_scoped: "This token is limited to selected projects and may not create projects."
     tickets:
+      create_with_extras:
+        status_not_allowed: "The status is not allowed in this project."
+        assignee_not_allowed: "One or more assignees may not be assigned to this project."
       tags:
         not_a_list: "add and remove must be lists of tag names (%{list} is not)."
         tag_invalid:
