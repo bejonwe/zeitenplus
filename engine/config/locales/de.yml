@@ -26,3 +26,10 @@ de:
         invalid_ticket_id: "ticket_id muss eine UUID sein."
         invalid_creator: 'creator muss "me" oder "all" sein.'
         invalid_billed: 'billed muss "true", "false" oder "any" sein.'
+  activerecord:
+    errors:
+      models:
+        lalabase_plus/time_session_span:
+          attributes:
+            end_time:
+              must_be_after_start_time: "muss nach der Startzeit liegen"
