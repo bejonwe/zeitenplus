@@ -1,0 +1,5 @@
+de:
+  lalabase_plus:
+    errors:
+      forbidden: "Nicht erlaubt."
+      not_found: "Nicht gefunden."
