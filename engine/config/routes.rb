@@ -11,6 +11,14 @@ LalabasePlus::Engine.routes.draw do
       # R4 §1 — add/remove tag names on one ticket.
       post 'tickets/:id/tags', to: 'ticket_tags#update'
 
+      # R5 — a ticket's move impact and the move itself.
+      resources :tickets, only: [] do
+        member do
+          get :move_preflight
+          post :move
+        end
+      end
+
       # R6 — time entries: list, read, update, soft delete.
       resources :time_sessions, only: %i[index show update destroy]
 
