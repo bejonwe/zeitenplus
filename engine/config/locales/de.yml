@@ -3,3 +3,10 @@ de:
     errors:
       forbidden: "Nicht erlaubt."
       not_found: "Nicht gefunden."
+    tickets:
+      tags:
+        not_a_list: "add und remove müssen Listen von Tag-Namen sein (%{list} ist keine)."
+        tag_invalid:
+          blank: "Ein Tag-Name darf nicht leer sein."
+          separator: "Ein Tag-Name darf kein Komma enthalten."
+          too_long: "Ein Tag-Name ist höchstens %{max} Zeichen lang."

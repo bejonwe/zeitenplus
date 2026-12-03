@@ -12,8 +12,9 @@ module PlusApiHelpers
     user
   end
 
-  def create_plus_token(user:, organisation:, read_only: true)
-    pat = build(:personal_access_token, user: user, organisations: [organisation], read_only: read_only)
+  def create_plus_token(user:, organisation:, read_only: true, project_scopes: {})
+    pat = build(:personal_access_token, user: user, organisations: [organisation], read_only: read_only,
+                                        project_scopes: project_scopes)
     pat.token_hash = nil
     pat.token_prefix = nil
     pat.generate_token!
