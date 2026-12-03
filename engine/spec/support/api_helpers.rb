@@ -29,9 +29,15 @@ module PlusApiHelpers
 
   # Gives a member the ticket rights the web form checks. The project
   # permission is the area gate; the token's reach is a second, separate limit.
+  # Idempotent: a time-rights fixture already creates the ProjectPermission, so
+  # this updates that row instead of failing on its uniqueness.
   def grant_ticket_access(user:, project:, access: :read_write)
     ActsAsTenant.with_tenant(project.organisation) do
-      create(:project_permission, user: user, project: project, tickets_access: access)
+      permission = ProjectPermission.find_or_initialize_by(project: project, user: user)
+      permission.tickets_access = access
+      permission.deleted_at = nil
+      permission.skip_auto_subscribe = true
+      permission.save!
     end
   end
 

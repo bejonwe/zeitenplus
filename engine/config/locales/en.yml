@@ -34,6 +34,15 @@ en:
       billed: "This time entry is already billed and cannot be changed."
       use_move_or_rebook: "The ticket belongs to another project. Move the ticket or book a new entry."
       ticket_not_found: "No ticket of this entry's project was found."
+      duration_mismatch: "The duration does not match the start and end times."
+      end_not_after_start: "The end time must be after the start time."
+      incomplete_time_range: "Give start and end time together, or a start time together with a duration."
+      time_invalid: "Start and end times must use the form HH:MM."
+      tag_invalid:
+        blank: "A tag name cannot be blank."
+        separator: "A tag name cannot contain a comma."
+        too_long: "A tag name is at most %{max} characters long."
+        not_a_list: "tags must be a list of tag names."
       listing:
         invalid_from: "from must be a date in the form YYYY-MM-DD."
         invalid_to: "to must be a date in the form YYYY-MM-DD."

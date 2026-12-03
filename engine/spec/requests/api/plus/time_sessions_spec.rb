@@ -85,7 +85,8 @@ RSpec.describe 'Plus API time sessions', type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(json_body['data'].first.keys).to match_array(
-        %w[id ticket_id creator occurred_on duration_minutes description customer_description billed billed_at created_at]
+        %w[id ticket_id creator occurred_on duration_minutes description customer_description billed billed_at
+           created_at tags start_time end_time]
       )
       expect(json_body.dig('meta', 'total')).to eq(3)
       expect(json_body.dig('meta', 'total_minutes')).to eq(60 + 30 + 120)

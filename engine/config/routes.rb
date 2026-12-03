@@ -43,6 +43,8 @@ LalabasePlus::Engine.routes.draw do
       resources :tickets, only: [] do
         resources :posts, only: :create, controller: 'posts'
         resources :email_replies, only: :create, controller: 'email_replies'
+        # R6 §2 / S5 / S7.2 — book time on a ticket (tags and start/end included).
+        resources :time_sessions, only: :create, controller: 'time_sessions'
       end
 
       resources :posts, only: [] do

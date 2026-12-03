@@ -58,7 +58,7 @@ module LalabasePlus
         # hide the other organisations of a multi-organisation token.
         ActsAsTenant.without_tenant do
           relation = filtered(visible_relation)
-          rows = relation.includes(:creator)
+          rows = relation.includes(:creator, :tags, :plus_time_session_span)
                          .order(occurred_on: :desc, id: :desc)
                          .limit(@per_page).offset((@page - 1) * @per_page).to_a
 
