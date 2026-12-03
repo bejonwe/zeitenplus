@@ -20,6 +20,16 @@ module PlusApiHelpers
     pat
   end
 
+  # Turns the acting member into an account admin of the organisation. TagPolicy
+  # (and the other admin policies) require that on top of the R9 token grant.
+  def make_plus_admin(user:, organisation:)
+    ActsAsTenant.with_tenant(organisation) do
+      role = create(:admin_role, organisation: organisation)
+      Membership.find_by!(user: user, organisation: organisation).update!(role: role)
+    end
+    user
+  end
+
   def plus_auth_headers(token)
     { 'Authorization' => "Bearer #{token.token}" }
   end

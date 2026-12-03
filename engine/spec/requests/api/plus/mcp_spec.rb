@@ -17,11 +17,15 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
     json_body.dig('result', 'tools').map { |tool| tool['name'] }
   end
 
-  it 'serves the core tool list, unchanged and in the same order' do
+  it 'serves the core tool list, unchanged and in the same order, then the plus tools' do
     core = tool_names('/api/mcp')
     plus = tool_names
 
-    expect(plus).to eq(core)
+    expect(plus.first(core.size)).to eq(core)
+    # This token is read-only, so only the reading plus tools follow.
+    expect(plus.drop(core.size)).to eq(
+      LalabasePlus::Tools::Registry::MCP.reject(&:mutating?).map(&:tool_name)
+    )
   end
 
   it 'keeps the core server name' do
