@@ -6,6 +6,14 @@
 #   bin/rails 'plus:tokens:grant_admin[<token uuid>]'
 #   bin/rails 'plus:tokens:revoke_admin[<token uuid>]'
 #   bin/rails 'plus:tokens:list'
+#
+# S7.3: fill plus_time_session_spans from a leading `HH:MM–HH:MM · ` in the
+# description, only when the range equals the entry's duration. Dry run unless
+# the second argument is 1; a second apply is a no-op.
+#
+#   bin/rails 'plus:time_sessions:backfill_spans'
+#   bin/rails 'plus:time_sessions:backfill_spans[<organisation uuid>]'
+#   bin/rails 'plus:time_sessions:backfill_spans[<organisation uuid>,1]'
 namespace :plus do
   namespace :tokens do
     desc 'Grant organisation admin writes to a personal access token id'
@@ -39,6 +47,31 @@ namespace :plus do
           puts "#{token.id}\t#{token.name}\t#{token.user.email}"
         end
       end
+    end
+  end
+
+  namespace :time_sessions do
+    desc 'Backfill start/end spans from a leading HH:MM-HH:MM prefix in the description'
+    task :backfill_spans, %i[organisation_id apply] => :environment do |_task, args|
+      apply = args[:apply].to_s == '1'
+      result = LalabasePlus::TimeSessions::SpanBackfill.new(
+        organisation_id: args[:organisation_id],
+        apply: apply
+      ).call
+
+      puts "scanned: #{result.scanned}"
+      puts "matched: #{result.matched}"
+      puts "mismatched: #{result.mismatched}"
+      puts "unparsed: #{result.unparsed}"
+      puts "already has span: #{result.already_has_span}"
+      if result.applied
+        puts "spans created: #{result.created}"
+      else
+        puts 'spans created: 0 (dry run; pass apply=1 to write)'
+      end
+    rescue LalabasePlus::TimeSessions::SpanBackfill::InvalidOrganisationId,
+           LalabasePlus::TimeSessions::SpanBackfill::OrganisationNotFound => e
+      abort e.message
     end
   end
 end
