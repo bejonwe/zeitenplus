@@ -31,4 +31,5 @@ end
 
 RSpec.configure do |config|
   config.include PlusApiHelpers, type: :request
+  config.include PlusApiHelpers, type: :service
 end
