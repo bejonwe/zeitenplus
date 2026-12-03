@@ -46,6 +46,9 @@ en:
         separator: "A tag name cannot contain a comma."
         too_long: "A tag name is at most %{max} characters long."
         not_a_list: "tags must be a list of tag names."
+      span:
+        start_label: "Start"
+        end_label: "End"
       listing:
         invalid_from: "from must be a date in the form YYYY-MM-DD."
         invalid_to: "to must be a date in the form YYYY-MM-DD."

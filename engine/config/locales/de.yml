@@ -46,6 +46,9 @@ de:
         separator: "Ein Tag-Name darf kein Komma enthalten."
         too_long: "Ein Tag-Name ist höchstens %{max} Zeichen lang."
         not_a_list: "tags muss eine Liste von Tag-Namen sein."
+      span:
+        start_label: "Start"
+        end_label: "Ende"
       listing:
         invalid_from: "from muss ein Datum im Format JJJJ-MM-TT sein."
         invalid_to: "to muss ein Datum im Format JJJJ-MM-TT sein."

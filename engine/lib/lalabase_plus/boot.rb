@@ -21,6 +21,7 @@ module LalabasePlus
       add_migration_path(app, engine)
       add_locales(engine)
       add_view_paths(engine)
+      add_javascript(app, engine)
       mount_after_initialize(app, engine)
       install_hooks(app)
       true
@@ -56,6 +57,41 @@ module LalabasePlus
       ActiveSupport.on_load(:action_controller) do
         prepend_view_path(views.to_s) if respond_to?(:prepend_view_path)
       end
+    end
+
+    # The engine's initializers never run (see the top of this file), so its own
+    # config/importmap.rb is not in the app's importmap paths and its
+    # app/javascript is not on the asset load path. Both are added here:
+    #
+    # * Sprockets must resolve `controllers/plus/…` so the importmap's resolved
+    #   asset path has a digest in production and test.
+    # * importmap-rails drew the app's own file during its railtie initializer,
+    #   which ran before this one; the engine file is drawn here by hand and
+    #   registered in `paths`, so importmap's reloader redraws it on a change.
+    def self.add_javascript(app, engine)
+      javascript = engine.root.join('app/javascript')
+      return unless File.directory?(javascript)
+
+      if app.config.respond_to?(:assets)
+        paths = app.config.assets.paths
+        paths << javascript.to_s unless paths.include?(javascript.to_s)
+        # The app's manifest.js lists its own javascript tree; the engine lives
+        # outside it, so every module is named exactly. A glob would not do:
+        # Sprockets' precompiled-asset check asks the manifest for logical paths,
+        # and it does not expand globs there.
+        if app.config.assets.respond_to?(:precompile)
+          modules = Dir[javascript.join('controllers/plus/*.js')].sort.map do |file|
+            "controllers/plus/#{File.basename(file)}"
+          end
+          app.config.assets.precompile.concat(modules)
+        end
+      end
+
+      importmap = engine.root.join('config/importmap.rb').to_s
+      return unless File.exist?(importmap)
+
+      app.config.importmap.paths << importmap unless app.config.importmap.paths.include?(importmap)
+      app.importmap.draw(importmap) if app.respond_to?(:importmap) && app.importmap
     end
 
     # The engine's routes file is not in the app's routes reloader (the engine's
