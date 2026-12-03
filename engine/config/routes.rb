@@ -71,4 +71,14 @@ LalabasePlus::Engine.routes.draw do
     # MCP+ — the core tool list plus the plus tools, same token, one server.
     post 'mcp', to: 'mcp#handle', format: false
   end
+
+  # R1 §5 — the web enhancement reads one span (the edit form's prefill) and a
+  # whole page of them in one request (the list). These are browser-session
+  # routes on purpose: they inherit ::Organisations::BaseController, so the
+  # normal login, active membership and tenant apply, and the caller's
+  # TimeSessionPolicy decides what is visible. No personal access token.
+  scope module: 'lalabase_plus' do
+    get 'time_sessions/spans', to: 'time_sessions/spans#index', format: false
+    get 'time_sessions/:id/span', to: 'time_sessions/spans#show', format: false
+  end
 end

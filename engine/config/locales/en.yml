@@ -37,6 +37,9 @@ en:
       billed: "This time entry is already billed and cannot be changed."
       use_move_or_rebook: "The ticket belongs to another project. Move the ticket or book a new entry."
       ticket_not_found: "No ticket of this entry's project was found."
+      span:
+        start_label: "Start"
+        end_label: "End"
       listing:
         invalid_from: "from must be a date in the form YYYY-MM-DD."
         invalid_to: "to must be a date in the form YYYY-MM-DD."

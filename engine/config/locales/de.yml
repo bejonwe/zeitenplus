@@ -37,6 +37,9 @@ de:
       billed: "Dieser Zeiteintrag ist bereits abgerechnet und kann nicht geändert werden."
       use_move_or_rebook: "Das Ticket gehört zu einem anderen Projekt. Verschiebe das Ticket oder buche einen neuen Eintrag."
       ticket_not_found: "Kein Ticket in diesem Projekt gefunden."
+      span:
+        start_label: "Start"
+        end_label: "Ende"
       listing:
         invalid_from: "from muss ein Datum im Format JJJJ-MM-TT sein."
         invalid_to: "to muss ein Datum im Format JJJJ-MM-TT sein."
