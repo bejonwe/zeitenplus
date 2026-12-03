@@ -7,3 +7,10 @@ en:
       name_taken: "A project with this name already exists in this organisation."
       name_invalid: "The project name is invalid."
       project_scoped: "This token is limited to selected projects and may not create projects."
+    tickets:
+      tags:
+        not_a_list: "add and remove must be lists of tag names (%{list} is not)."
+        tag_invalid:
+          blank: "A tag name cannot be blank."
+          separator: "A tag name cannot contain a comma."
+          too_long: "A tag name is at most %{max} characters long."
