@@ -1,0 +1,17 @@
+# frozen_string_literal: true
+
+module LalabasePlus
+  module Tools
+    # The plus tool list, appended after every core tool on MCP+.
+    #
+    # HARD RULE (plus/IMPLEMENTATION_PLAN.md, "How to work every step"): new
+    # tools are appended at the end; a plus tool never reuses a core tool name.
+    # Both are pinned by spec/contracts/mcp_surface_spec.rb, so a collision with
+    # a tool upstream adds later fails loudly on the next sync.
+    #
+    # Steps add their tool classes here, in their own commit, in plan order.
+    module Registry
+      MCP = [].freeze
+    end
+  end
+end
