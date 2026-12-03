@@ -26,7 +26,7 @@ RSpec.describe 'MCP+ status option tools surface', type: :request do
     core = tool_names(headers, '/api/mcp')
 
     expect(names.first(core.size)).to eq(core)
-    expect(names.last(2)).to eq(%w[upsert_status_option merge_status_option])
+    expect(names.drop(core.size)).to include('upsert_status_option', 'merge_status_option')
   end
 
   it 'hides them from a token without the admin grant' do

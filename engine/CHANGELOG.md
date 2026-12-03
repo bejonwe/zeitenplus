@@ -2,6 +2,20 @@
 
 Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
 
+## 0.8.0 — S6 tag directory, S11 tag rename/merge/delete (R4 §4–5)
+
+- `GET /api/plus/v1/organisations/:id/tags`: every tag of an organisation with
+  its usage counts (tickets, time entries, notes, documents) and the sum, by
+  name. Bounded by the token's reach and by `TagPolicy::Scope`; a foreign
+  organisation is 404.
+- `PATCH …/tags/:id` (name) through `Actors::RenameTag`, `POST …/tags/:id/merge`
+  (`into:`) through `Actors::MergeTags`, `DELETE …/tags/:id` through the new
+  `LalabasePlus::Actors::DestroyTag`, which removes every tagging and records an
+  activity with the counts per type. All three need the R9 permission
+  (`require_admin_writes!`) and the account-admin TagPolicy.
+- MCP+ `list_tags` (read, same rows as REST) plus `rename_tag`, `merge_tags`
+  and `delete_tag` (admin, `delete_tag` needs `confirm: true`), sharing
+  `LalabasePlus::Tags::Admin` with REST.
 ## 0.7.0 — S10 status options (R3)
 
 - `LalabasePlus::Actors::SaveTicketAttributeOption`: add or update ONE option of

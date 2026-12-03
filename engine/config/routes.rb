@@ -29,6 +29,13 @@ LalabasePlus::Engine.routes.draw do
           post 'options/:option_value/merge', to: 'ticket_attribute_options#merge', as: :option_merge, format: false
         end
       end
+
+      # R4 §4-5 — the tag directory and the admin writes.
+      resources :organisations, only: [] do
+        resources :tags, only: %i[index update destroy], controller: 'organisations/tags' do
+          post :merge, on: :member
+        end
+      end
     end
 
     # MCP+ — the core tool list plus the plus tools, same token, one server.
