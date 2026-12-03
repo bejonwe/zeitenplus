@@ -36,6 +36,23 @@ LalabasePlus::Engine.routes.draw do
           post :merge, on: :member
         end
       end
+
+      # R8 option A: one external id (an email Message-ID) -> its ticket/comment.
+      resource :external_refs, only: :show, controller: 'external_refs'
+
+      resources :tickets, only: [] do
+        resources :posts, only: :create, controller: 'posts'
+        resources :email_replies, only: :create, controller: 'email_replies'
+      end
+
+      resources :posts, only: [] do
+        resources :attachments, only: :create, controller: 'attachments'
+      end
+
+      resources :organisations, only: [] do
+        resources :email_routing_rules, only: %i[index create update destroy],
+                                        controller: 'email_routing_rules'
+      end
     end
 
     # MCP+ — the core tool list plus the plus tools, same token, one server.
