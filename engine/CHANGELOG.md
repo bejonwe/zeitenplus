@@ -2,6 +2,21 @@
 
 Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
 
+## 0.3.0 — S9 projects (R2)
+
+- `LalabasePlus::Actors::CreateProject` does what the web create does (save,
+  `Projects::DefaultAttributeService`, `Projects::DefaultSmartFolderService`) in
+  one transaction; `LalabasePlus::Actors::UpdateProject` writes name and
+  description. The core controller stays untouched; a spec compares both results.
+- `POST /api/plus/v1/organisations/:organisation_id/projects` (201, the core
+  project shape) and `PATCH /api/plus/v1/projects/:id`. Both are R9 admin writes,
+  Pundit-authorized and bounded by the token's reach; a project-scoped token may
+  not create projects, an organisation outside the reach answers 404.
+- MCP+ `create_project` and `update_project`, appended to the registry, admin and
+  mutating, with the grant checked again inside the tool.
+- Refusals are coded (`name_taken`, `name_invalid`, `project_scoped`), never model
+  messages; repeated writes replay through the shared idempotency store.
+
 ## 0.2.0 — S8 admin permission (R9)
 
 - `plus_token_permissions` (one row per personal access token, `admin_writes`

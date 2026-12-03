@@ -3,3 +3,7 @@ en:
     errors:
       forbidden: "Not allowed."
       not_found: "Not found."
+    projects:
+      name_taken: "A project with this name already exists in this organisation."
+      name_invalid: "The project name is invalid."
+      project_scoped: "This token is limited to selected projects and may not create projects."
