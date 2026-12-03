@@ -38,6 +38,11 @@ Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
   outside the token or of another organisation is 404, a read-only token 403.
 - MCP+ `create_ticket_plus` (project-scoped, mutating, record-authorized, hidden
   from read-only tokens) shares the same rule and answer.
+- `external_refs` (an email Message-ID, an email sender) are accepted on the
+  create and stored on the ticket in the same transaction; a value that already
+  exists on a ticket of the project answers with that ticket and creates
+  nothing (the email pipeline's dedup), and a malformed ref refuses the whole
+  create with `external_ref_invalid`.
 - Activities, exactly: the ticket gets ONE `created` row, no `status_changed`
   row (the status is part of the insert), and the core `TicketAssignmentSync`
   adds one `assigned` row per assignee — the same rows the web create with

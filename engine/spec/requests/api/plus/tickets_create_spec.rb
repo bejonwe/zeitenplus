@@ -135,4 +135,37 @@ RSpec.describe 'POST /api/plus/v1/projects/:project_id/tickets', type: :request 
     expect(response).to have_http_status(:not_found)
     in_org { expect(Ticket.count).to eq(0) }
   end
+
+  describe 'external refs (the email pipeline stores a Message-ID)' do
+    it 'stores the refs on the created ticket' do
+      post_ticket(body.merge(external_refs: [{ kind: 'email_message_id', value: '<abc@example.org>' }]))
+
+      expect(response).to have_http_status(:created)
+      in_org do
+        ticket = Ticket.find(json_body.dig('data', 'id'))
+        ref = LalabasePlus::ExternalRef.find_by(kind: 'email_message_id', value: '<abc@example.org>')
+        expect(ref.record).to eq(ticket)
+      end
+    end
+
+    it 'answers the ticket that already carries the ref and creates nothing' do
+      refs = [{ kind: 'email_message_id', value: '<abc@example.org>' }]
+      post_ticket(body.merge(external_refs: refs))
+      first_id = json_body.dig('data', 'id')
+
+      post_ticket(body.merge(title: 'Zweite Zustellung', external_refs: refs))
+
+      expect(response).to have_http_status(:created)
+      expect(json_body.dig('data', 'id')).to eq(first_id)
+      in_org { expect(Ticket.count).to eq(1) }
+    end
+
+    it 'refuses a malformed ref and creates nothing' do
+      post_ticket(body.merge(external_refs: [{ kind: '', value: '<abc@example.org>' }]))
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json_body['reason']).to eq('external_ref_invalid')
+      in_org { expect(Ticket.count).to eq(0) }
+    end
+  end
 end

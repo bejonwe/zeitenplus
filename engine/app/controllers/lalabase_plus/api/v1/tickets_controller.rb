@@ -96,7 +96,7 @@ module LalabasePlus
         def create_params
           @create_params ||= params.require(:ticket).permit(
             :title, :summary, :ticket_type, :description, :parent_id, :status,
-            assignee_ids: [], tags: [], custom_attributes: {}
+            assignee_ids: [], tags: [], custom_attributes: {}, external_refs: %i[kind value]
           ).to_h.symbolize_keys
         end
 
@@ -105,7 +105,7 @@ module LalabasePlus
         # endpoint answers its refusals. A core create failure keeps the actor's
         # code and messages, as the core create does.
         def render_outcome(outcome)
-          return render_refusal(outcome) if %i[status_not_allowed assignee_not_allowed tag_invalid].include?(outcome.failure)
+          return render_refusal(outcome) if %i[status_not_allowed assignee_not_allowed tag_invalid external_ref_invalid].include?(outcome.failure)
 
           result = outcome.actor_result
           render_error(error: result&.code || 'validation_failed', errors: outcome.messages,
