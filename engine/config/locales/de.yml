@@ -3,3 +3,15 @@ de:
     errors:
       forbidden: "Nicht erlaubt."
       not_found: "Nicht gefunden."
+    time_sessions:
+      billed: "Dieser Zeiteintrag ist bereits abgerechnet und kann nicht geändert werden."
+      use_move_or_rebook: "Das Ticket gehört zu einem anderen Projekt. Verschiebe das Ticket oder buche einen neuen Eintrag."
+      ticket_not_found: "Kein Ticket in diesem Projekt gefunden."
+      listing:
+        invalid_from: "from muss ein Datum im Format JJJJ-MM-TT sein."
+        invalid_to: "to muss ein Datum im Format JJJJ-MM-TT sein."
+        invalid_project_id: "project_id muss eine UUID sein."
+        invalid_tag: "tag muss ein Tag-Name oder eine Tag-UUID sein."
+        invalid_ticket_id: "ticket_id muss eine UUID sein."
+        invalid_creator: 'creator muss "me" oder "all" sein.'
+        invalid_billed: 'billed muss "true", "false" oder "any" sein.'

@@ -12,8 +12,10 @@ module PlusApiHelpers
     user
   end
 
-  def create_plus_token(user:, organisation:, read_only: true)
-    pat = build(:personal_access_token, user: user, organisations: [organisation], read_only: read_only)
+  def create_plus_token(user:, organisation:, read_only: true, projects: nil)
+    attributes = { user: user, organisations: [organisation], read_only: read_only }
+    attributes[:project_scopes] = { organisation => projects } if projects
+    pat = build(:personal_access_token, **attributes)
     pat.token_hash = nil
     pat.token_prefix = nil
     pat.generate_token!
@@ -22,6 +24,31 @@ module PlusApiHelpers
 
   def plus_auth_headers(token)
     { 'Authorization' => "Bearer #{token.token}" }
+  end
+
+  # A project of `organisation`, built under its tenant.
+  def create_plus_project(organisation:, **attributes)
+    ActsAsTenant.with_tenant(organisation) { create(:project, organisation: organisation, **attributes) }
+  end
+
+  # Time rights for `user` on `project`. The factory also grants the standing
+  # ProjectPermission the time row counts on.
+  def create_plus_time_permission(user:, project:, **attributes)
+    ActsAsTenant.with_tenant(project.organisation) do
+      create(:time_session_permission, user: user, project: project, **attributes)
+    end
+  end
+
+  def create_plus_time_session(project:, creator:, **attributes)
+    ActsAsTenant.with_tenant(project.organisation) do
+      create(:time_session, project: project, organisation: project.organisation, creator: creator, **attributes)
+    end
+  end
+
+  def create_plus_ticket(project:, creator:, **attributes)
+    ActsAsTenant.with_tenant(project.organisation) do
+      create(:ticket, project: project, organisation: project.organisation, creator: creator, **attributes)
+    end
   end
 
   def json_body
