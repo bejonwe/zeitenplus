@@ -7,6 +7,12 @@ LalabasePlus::Engine.routes.draw do
   scope module: 'lalabase_plus/api' do
     namespace :v1 do
       resource :me, only: :show, controller: 'me'
+
+      resources :organisations, only: [] do
+        resources :tags, only: %i[index update destroy], controller: 'organisations/tags' do
+          post :merge, on: :member
+        end
+      end
     end
 
     # MCP+ — the core tool list plus the plus tools, same token, one server.

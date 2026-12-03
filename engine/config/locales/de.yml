@@ -3,3 +3,15 @@ de:
     errors:
       forbidden: "Nicht erlaubt."
       not_found: "Nicht gefunden."
+  # The engine's own activity keys. The core files carry the rest; these two are
+  # the audit row of LalabasePlus::Actors::DestroyTag.
+  activities:
+    messages:
+      tag:
+        deleted: "Tag „%{tag_name}“ gelöscht (%{actor})"
+    tag:
+      deleted: Tag gelöscht
+  services:
+    actors:
+      destroy_tag:
+        not_found: "Der Tag existiert nicht mehr."
