@@ -3,3 +3,9 @@ de:
     errors:
       forbidden: "Nicht erlaubt."
       not_found: "Nicht gefunden."
+    move_ticket:
+      same_project: "Das Ticket liegt bereits in diesem Projekt."
+      target_not_reachable: "Zielprojekt nicht gefunden."
+      has_hierarchy: "Tickets mit Unteraufgaben oder einem übergeordneten Ticket können nicht verschoben werden."
+      conflict: "Das Ticket konnte wegen eines Nummernkonflikts nicht verschoben werden. Bitte erneut versuchen."
+      failed: "Das Ticket konnte nicht verschoben werden."

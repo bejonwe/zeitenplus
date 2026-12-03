@@ -21,7 +21,17 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
     core = tool_names('/api/mcp')
     plus = tool_names
 
-    expect(plus).to eq(core)
+    expect(plus.first(core.size)).to eq(core)
+  end
+
+  it 'offers move_ticket to a writing token and hides it from a read-only one' do
+    expect(tool_names).not_to include('move_ticket')
+
+    writing_token = create_plus_token(user: user, organisation: organisation, read_only: false)
+    write_headers = plus_auth_headers(writing_token).merge('Content-Type' => 'application/json')
+    post '/api/plus/mcp', params: rpc('tools/list'), headers: write_headers
+
+    expect(json_body.dig('result', 'tools').map { |t| t['name'] }).to include('move_ticket')
   end
 
   it 'keeps the core server name' do

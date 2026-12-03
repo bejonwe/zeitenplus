@@ -3,3 +3,9 @@ en:
     errors:
       forbidden: "Not allowed."
       not_found: "Not found."
+    move_ticket:
+      same_project: "The ticket is already in this project."
+      target_not_reachable: "Target project not found."
+      has_hierarchy: "Tickets with sub-tasks or a parent ticket cannot be moved."
+      conflict: "The ticket could not be moved because of a number conflict. Please try again."
+      failed: "The ticket could not be moved."
