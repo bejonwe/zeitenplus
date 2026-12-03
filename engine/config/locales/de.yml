@@ -26,6 +26,11 @@ de:
         invalid_ticket_id: "ticket_id muss eine UUID sein."
         invalid_creator: 'creator muss "me" oder "all" sein.'
         invalid_billed: 'billed muss "true", "false" oder "any" sein.'
+    ticket_attribute_options:
+      invalid_system_function: "%{key} ist keine Systemfunktion"
+      invalid_color: "Die Farbe muss ein Hex-Wert wie #f59e0b sein"
+      value_invalid: "Der Optionswert fehlt, wird bereits von einer anderen Option verwendet oder ändert eine Option, die es nicht gibt"
+      option_in_use: "Die Option %{value} wird von Tickets verwendet; führe sie stattdessen mit einer anderen Option zusammen"
   activerecord:
     errors:
       models:

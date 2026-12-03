@@ -62,6 +62,6 @@ module PlusApiHelpers
 end
 
 RSpec.configure do |config|
-  # Not only request specs: the actor specs build the same acting member.
+  # Not only request specs: actor and service specs build the same acting member.
   config.include PlusApiHelpers
 end
