@@ -4,3 +4,4 @@
 # engine's own helpers.
 require File.expand_path('../../../spec/rails_helper', __dir__)
 require File.expand_path('support/api_helpers', __dir__)
+require File.expand_path('support/status_option_helpers', __dir__)

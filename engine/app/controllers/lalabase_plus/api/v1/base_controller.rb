@@ -16,6 +16,7 @@ module LalabasePlus
         def require_admin_writes!
           return if LalabasePlus::Permissions.admin_writes?(current_token)
 
+          skip_authorization
           render_error(error: 'forbidden', code: 'admin_required', status: :forbidden)
         end
       end

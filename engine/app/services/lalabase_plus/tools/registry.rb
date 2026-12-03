@@ -17,7 +17,9 @@ module LalabasePlus
         LalabasePlus::Tools::UpdateTimeSession,
         LalabasePlus::Tools::DeleteTimeSession,
         LalabasePlus::Tools::CreateProject,
-        LalabasePlus::Tools::UpdateProject
+        LalabasePlus::Tools::UpdateProject,
+        LalabasePlus::Tools::UpsertStatusOption,
+        LalabasePlus::Tools::MergeStatusOption
       ].freeze
     end
   end
