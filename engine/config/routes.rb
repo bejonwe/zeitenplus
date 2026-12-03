@@ -14,6 +14,11 @@ LalabasePlus::Engine.routes.draw do
       # R6 — time entries: list, read, update, soft delete.
       resources :time_sessions, only: %i[index show update destroy]
 
+      # R7 — create one ticket with assignees, status and tags in one call.
+      resources :projects, only: [] do
+        resources :tickets, only: :create, controller: 'tickets'
+      end
+
       # R2 — project configuration.
       resources :organisations, only: [] do
         resources :projects, only: :create, controller: 'projects'
