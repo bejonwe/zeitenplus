@@ -24,6 +24,9 @@ de:
       name_invalid: "Der Projektname ist ungültig."
       project_scoped: "Dieses Token ist auf einzelne Projekte beschränkt und darf keine Projekte anlegen."
     tickets:
+      create_with_extras:
+        status_not_allowed: "Der Status ist in diesem Projekt nicht erlaubt."
+        assignee_not_allowed: "Mindestens eine zugewiesene Person darf diesem Projekt nicht zugewiesen werden."
       tags:
         not_a_list: "add und remove müssen Listen von Tag-Namen sein (%{list} ist keine)."
         tag_invalid:
