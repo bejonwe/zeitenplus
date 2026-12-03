@@ -24,6 +24,20 @@ RSpec.describe 'engine boot', type: :request do
     expect(paths).to include(Rails.root.join('plus/engine/db/migrate').to_s)
   end
 
+  it 'puts the engine javascript on the asset path and in the import map' do
+    asset_paths = Rails.application.config.assets.paths.map(&:to_s)
+    expect(asset_paths).to include(Rails.root.join('plus/engine/app/javascript').to_s)
+
+    expect(Rails.application.config.importmap.paths.map(&:to_s))
+      .to include(Rails.root.join('plus/engine/config/importmap.rb').to_s)
+
+    imports = JSON.parse(
+      Rails.application.importmap.to_json(resolver: ApplicationController.helpers)
+    )['imports']
+    expect(imports).to include('controllers/plus/time_span_controller')
+    expect(imports).to include('controllers/plus/time_span_list_controller')
+  end
+
   it 'autoloads the engine controllers' do
     expect(defined?(LalabasePlus::Api::V1::MeController)).to eq('constant')
     expect(defined?(LalabasePlus::Api::McpController)).to eq('constant')

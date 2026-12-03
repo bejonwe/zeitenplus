@@ -2,6 +2,30 @@
 
 Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
 
+## 0.14.0 — S7.4 start/end in the web time form and lists (R1 §5, §7)
+
+- The core time form gains two optional time inputs (`plus[start_time]`,
+  `plus[end_time]`) through the engine's own Stimulus module. Typing both fills
+  the duration with their wall-clock difference; leaving either empty changes
+  nothing. An edit form prefills the pair from the row the list annotated, or
+  from `GET /api/plus/time_sessions/:id/span`.
+- Tier A hook: `Organisations::TimeSessionsController.after_action :plus_save_span`
+  writes the sidecar after the core `create`/`update` succeeded, only for the
+  acting creator. The fields travel under `plus[…]`, so the core strong
+  parameters, actor and response are untouched. A pair that disagrees with the
+  entry's duration keeps the start and derives the end; a span crossing midnight
+  is dropped (R1 §3).
+- Session-authenticated read routes (normal login, active membership, tenant and
+  `TimeSessionPolicy`, no personal access token):
+  `GET /api/plus/time_sessions/:id/span` and
+  `GET /api/plus/time_sessions/spans?ids=…`. A foreign or unknown entry is a 404.
+- The time list appends `14:00–15:30` beside the duration of every row with a
+  span, with ONE batched request per page. Rows without a span stay as they were.
+- The engine now has its own `config/importmap.rb` (`controllers/plus/…`) and
+  puts `plus/engine/app/javascript` on Sprockets' asset path;
+  `LalabasePlus::Boot` draws the map, because the engine's initializers do not
+  run. The core's `eagerLoadControllersFrom("controllers")` therefore loads the
+  modules in test and production too, not only in development.
 ## 0.13.0 — S5 time-entry tags, S7.2 booking and reads (R4 §2–3 time part, R1 §3–5)
 
 - `LalabasePlus::TimeSessions::Booking` is the one booking rule of the plus
