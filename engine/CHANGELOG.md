@@ -2,6 +2,21 @@
 
 Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
 
+## 0.5.0 — S4 time entries (R6)
+
+- `LalabasePlus::TimeSessions::Listing` filters `from`, `to`, `project_id`,
+  `ticket_id`, `tag`, `creator=me|all`, `billed=true|false|any` and pages (max
+  100); visibility is the core `TimeSessions::ViewingScope`, bounded by the
+  token's reach, and the answer carries `meta.total_minutes`.
+- `GET /api/plus/v1/time_sessions`, `GET …/:id`, `PATCH …/:id` (validated
+  through the core `Booking`, saved through `Actors::SaveTimeSession`, billed
+  entries refused, a ticket of another project → `use_move_or_rebook`) and
+  `DELETE …/:id` (soft delete, billed refused), all idempotent and
+  Pundit-authorized with the creator rule of `TimeSessionPolicy`.
+- MCP+ `list_time_sessions`, `update_time_session` and `delete_time_session`
+  (`confirm: true`), appended to the registry and sharing the same listing and
+  write rules as REST.
+
 ## 0.4.0 — S1 ticket tags (R4 §1, §3 ticket part)
 
 - `LalabasePlus::Tickets::TagChange`: add and/or remove tag names on one

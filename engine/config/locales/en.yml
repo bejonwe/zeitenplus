@@ -14,3 +14,15 @@ en:
           blank: "A tag name cannot be blank."
           separator: "A tag name cannot contain a comma."
           too_long: "A tag name is at most %{max} characters long."
+    time_sessions:
+      billed: "This time entry is already billed and cannot be changed."
+      use_move_or_rebook: "The ticket belongs to another project. Move the ticket or book a new entry."
+      ticket_not_found: "No ticket of this entry's project was found."
+      listing:
+        invalid_from: "from must be a date in the form YYYY-MM-DD."
+        invalid_to: "to must be a date in the form YYYY-MM-DD."
+        invalid_project_id: "project_id must be a UUID."
+        invalid_tag: "tag must be a tag name or a tag UUID."
+        invalid_ticket_id: "ticket_id must be a UUID."
+        invalid_creator: 'creator must be "me" or "all".'
+        invalid_billed: 'billed must be "true", "false" or "any".'

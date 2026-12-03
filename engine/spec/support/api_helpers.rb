@@ -14,13 +14,13 @@ module PlusApiHelpers
 
   # A token whose reach is limited to the given projects of the organisation.
   def create_plus_project_token(user:, organisation:, projects:, read_only: false)
-    create_plus_token(user: user, organisation: organisation, read_only: read_only,
-                      project_scopes: { organisation => projects })
+    create_plus_token(user: user, organisation: organisation, read_only: read_only, projects: projects)
   end
 
-  def create_plus_token(user:, organisation:, read_only: true, project_scopes: {})
+  def create_plus_token(user:, organisation:, read_only: true, project_scopes: {}, projects: nil)
+    scopes = projects ? { organisation => projects } : project_scopes
     pat = build(:personal_access_token, user: user, organisations: [organisation], read_only: read_only,
-                                        project_scopes: project_scopes)
+                                        project_scopes: scopes)
     pat.token_hash = nil
     pat.token_prefix = nil
     pat.generate_token!
@@ -29,6 +29,31 @@ module PlusApiHelpers
 
   def plus_auth_headers(token)
     { 'Authorization' => "Bearer #{token.token}" }
+  end
+
+  # A project of `organisation`, built under its tenant.
+  def create_plus_project(organisation:, **attributes)
+    ActsAsTenant.with_tenant(organisation) { create(:project, organisation: organisation, **attributes) }
+  end
+
+  # Time rights for `user` on `project`. The factory also grants the standing
+  # ProjectPermission the time row counts on.
+  def create_plus_time_permission(user:, project:, **attributes)
+    ActsAsTenant.with_tenant(project.organisation) do
+      create(:time_session_permission, user: user, project: project, **attributes)
+    end
+  end
+
+  def create_plus_time_session(project:, creator:, **attributes)
+    ActsAsTenant.with_tenant(project.organisation) do
+      create(:time_session, project: project, organisation: project.organisation, creator: creator, **attributes)
+    end
+  end
+
+  def create_plus_ticket(project:, creator:, **attributes)
+    ActsAsTenant.with_tenant(project.organisation) do
+      create(:ticket, project: project, organisation: project.organisation, creator: creator, **attributes)
+    end
   end
 
   def json_body

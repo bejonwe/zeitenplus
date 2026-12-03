@@ -12,16 +12,19 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
     { jsonrpc: '2.0', id: 1, method: method, params: params }.to_json
   end
 
-  def tool_names(path = '/api/plus/mcp')
-    post path, params: rpc('tools/list'), headers: headers
+  def tool_names(path = '/api/plus/mcp', request_headers = headers)
+    post path, params: rpc('tools/list'), headers: request_headers
     json_body.dig('result', 'tools').map { |tool| tool['name'] }
   end
 
-  it 'serves the core tool list, unchanged and in the same order' do
-    core = tool_names('/api/mcp')
-    plus = tool_names
+  it 'serves the core tool list, unchanged and in the same order, then the plus tools' do
+    write_token = create_plus_token(user: user, organisation: organisation, read_only: false)
+    write_headers = plus_auth_headers(write_token).merge('Content-Type' => 'application/json')
+    core = tool_names('/api/mcp', write_headers)
+    plus = tool_names('/api/plus/mcp', write_headers)
 
-    expect(plus).to eq(core)
+    expect(plus.first(core.length)).to eq(core)
+    expect(plus.drop(core.length)).to eq(LalabasePlus::Tools::Registry::MCP.map(&:tool_name))
   end
 
   it 'keeps the core server name' do

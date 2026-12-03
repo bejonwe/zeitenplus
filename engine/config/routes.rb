@@ -11,6 +11,9 @@ LalabasePlus::Engine.routes.draw do
       # R4 §1 — add/remove tag names on one ticket.
       post 'tickets/:id/tags', to: 'ticket_tags#update'
 
+      # R6 — time entries: list, read, update, soft delete.
+      resources :time_sessions, only: %i[index show update destroy]
+
       # R2 — project configuration.
       resources :organisations, only: [] do
         resources :projects, only: :create, controller: 'projects'
