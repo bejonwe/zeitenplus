@@ -23,7 +23,8 @@ module LalabasePlus
         LalabasePlus::Tools::ListTags,
         LalabasePlus::Tools::RenameTag,
         LalabasePlus::Tools::MergeTags,
-        LalabasePlus::Tools::DeleteTag
+        LalabasePlus::Tools::DeleteTag,
+        LalabasePlus::Tools::ReplyByEmail
       ].freeze
     end
   end

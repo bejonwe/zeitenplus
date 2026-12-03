@@ -31,9 +31,12 @@ module PlusStatusOptionHelpers
     end
   end
 
-  def create_plus_project(organisation:, name: nil)
+  # A project of the organisation, under its tenant: organisation as a keyword
+  # or as the one positional argument, whichever a spec calls.
+  def create_plus_project(organisation = nil, **attributes)
+    organisation ||= attributes.delete(:organisation)
     ActsAsTenant.with_tenant(organisation) do
-      create(:project, organisation: organisation, name: name || "Project #{SecureRandom.hex(3)}")
+      create(:project, organisation: organisation, **attributes)
     end
   end
 

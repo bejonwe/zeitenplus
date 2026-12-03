@@ -17,6 +17,24 @@ module PlusApiHelpers
     create_plus_token(user: user, organisation: organisation, read_only: read_only, projects: projects)
   end
 
+  # An account admin of the organisation, with the membership the core writes.
+  def create_plus_admin(organisation:)
+    user = create(:user)
+    ActsAsTenant.with_tenant(organisation) do
+      role = Role.find_or_create_account_admin(organisation)
+      create(:membership, user: user, organisation: organisation, role: role, active: true)
+    end
+    user
+  end
+
+  # Gives a member the ticket rights the web form checks. The project
+  # permission is the area gate; the token's reach is a second, separate limit.
+  def grant_ticket_access(user:, project:, access: :read_write)
+    ActsAsTenant.with_tenant(project.organisation) do
+      create(:project_permission, user: user, project: project, tickets_access: access)
+    end
+  end
+
   def create_plus_token(user:, organisation:, read_only: true, project_scopes: {}, projects: nil)
     scopes = projects ? { organisation => projects } : project_scopes
     pat = build(:personal_access_token, user: user, organisations: [organisation], read_only: read_only,
@@ -41,9 +59,13 @@ module PlusApiHelpers
     { 'Authorization' => "Bearer #{token.token}" }
   end
 
-  # A project of `organisation`, built under its tenant.
-  def create_plus_project(organisation:, **attributes)
-    ActsAsTenant.with_tenant(organisation) { create(:project, organisation: organisation, **attributes) }
+  # A project of `organisation`, built under its tenant. Takes the organisation
+  # as a keyword (S4/S10) or as the one positional argument (S12).
+  def create_plus_project(organisation = nil, **attributes)
+    organisation ||= attributes.delete(:organisation)
+    ActsAsTenant.with_tenant(organisation) do
+      create(:project, organisation: organisation, **attributes)
+    end
   end
 
   # Time rights for `user` on `project`. The factory also grants the standing
@@ -68,6 +90,16 @@ module PlusApiHelpers
 
   def json_body
     JSON.parse(response.body)
+  end
+
+  # ENV is process state; a spec that needs a configured (or missing) webhook
+  # must put it back.
+  def with_env(values)
+    previous = values.to_h { |key, _value| [key, ENV[key]] }
+    values.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
+    yield
+  ensure
+    previous.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
   end
 end
 

@@ -3,6 +3,22 @@ de:
     errors:
       forbidden: "Nicht erlaubt."
       not_found: "Nicht gefunden."
+      kind_and_value_required: "Gib kind und value an."
+      kind_required: "Gib die Art der externen Kennung an."
+      value_required: "Gib die externe Kennung (value) an."
+      kind_too_long: "Die Art der externen Kennung ist zu lang (höchstens 64 Zeichen)."
+      value_too_long: "Die externe Kennung ist zu lang (höchstens 255 Zeichen)."
+      file_required: "Wähle eine Datei."
+      file_too_large: "Die Datei ist zu groß."
+      file_type_not_allowed: "Dieser Dateityp ist nicht erlaubt."
+      storage_full: "Der Speicher ist voll; die Datei wurde nicht gespeichert."
+      invalid_file: "Die Datei konnte nicht gespeichert werden."
+      webhook_not_configured: "Der E-Mail-Webhook ist nicht konfiguriert (PLUS_N8N_EMAIL_WEBHOOK_URL und PLUS_WEBHOOK_SECRET)."
+      pattern_invalid: "Das Muster ist kein gültiger regulärer Ausdruck."
+      pattern_required: "Gib mindestens ein Muster an (Absender oder Betreff)."
+      project_outside_organisation: "Das Projekt gehört nicht zu dieser Organisation."
+    email_replies:
+      sent_by_email: "Per E-Mail gesendet."
     projects:
       name_taken: "Ein Projekt mit diesem Namen gibt es in dieser Organisation bereits."
       name_invalid: "Der Projektname ist ungültig."
