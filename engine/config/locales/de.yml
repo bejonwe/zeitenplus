@@ -3,3 +3,10 @@ de:
     errors:
       forbidden: "Nicht erlaubt."
       not_found: "Nicht gefunden."
+  activerecord:
+    errors:
+      models:
+        lalabase_plus/time_session_span:
+          attributes:
+            end_time:
+              must_be_after_start_time: "muss nach der Startzeit liegen"
