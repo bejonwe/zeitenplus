@@ -3,7 +3,8 @@
 module LalabasePlus
   module Api
     module V1
-      # R6 — read, filter, update and delete time entries over /api/plus/v1.
+      # R6 — read, filter, create, update and delete time entries over
+      # /api/plus/v1. S5 adds tags, S7.2 start/end times and the create route.
       #
       # Every action reads through the token's reach and, for a single record,
       # TimeSessionPolicy under the record's own tenant. A record outside the
@@ -15,7 +16,9 @@ module LalabasePlus
       # TimeSessionPolicy::Scope uses (TimeSessions::ViewingScope). There is no
       # single relation a controller-level policy_scope could express here.
       class TimeSessionsController < BaseController
-        idempotent :update, :destroy
+        include ::Api::V1::ReadableTicket
+
+        idempotent :create, :update, :destroy
 
         skip_after_action :verify_policy_scoped, only: :index
 
@@ -29,7 +32,7 @@ module LalabasePlus
           )
 
           render json: {
-            data: page.rows.map { |session| ::TimeSessions::Serializer.row(session) },
+            data: page.rows.map { |session| ::LalabasePlus::TimeSessions::Serializer.row(session) },
             meta: {
               page: page.page,
               per_page: page.per_page,
@@ -39,6 +42,28 @@ module LalabasePlus
           }
         rescue ::LalabasePlus::TimeSessions::Listing::InvalidArgument => e
           render_error(error: 'bad_request', message: e.message, status: :bad_request)
+        end
+
+        # POST /api/plus/v1/tickets/:ticket_id/time_sessions
+        # Books through the shared plus rule (LalabasePlus::TimeSessions::Booking):
+        # the ticket read gate runs first, then the booking's own :create? check,
+        # so a refused input only ever answers for a ticket the token can read.
+        def create
+          with_readable_ticket(params[:ticket_id]) do |ticket, _project|
+            booking = ::LalabasePlus::TimeSessions::Booking.parse(actor: current_user, **create_params)
+            next render_booking_refusal(booking) if booking.refused?
+
+            session = booking.build(ticket: ticket)
+            authorize session, :create?
+
+            outcome = booking.save(session)
+            next render_write_failure(outcome) unless outcome.success?
+
+            render json: {
+              data: ::LalabasePlus::TimeSessions::Serializer.row(outcome.session),
+              warnings: outcome.warnings
+            }, status: :created
+          end
         end
 
         # GET /api/plus/v1/time_sessions/:id
@@ -65,9 +90,12 @@ module LalabasePlus
             )
           end
 
-          return render_amendment_failure(outcome) unless outcome.success?
+          return render_write_failure(outcome) unless outcome.success?
 
-          render_row(outcome.session)
+          render json: {
+            data: ::LalabasePlus::TimeSessions::Serializer.row(outcome.session),
+            warnings: outcome.warnings
+          }
         end
 
         # DELETE /api/plus/v1/time_sessions/:id
@@ -97,7 +125,7 @@ module LalabasePlus
         end
 
         def render_row(session)
-          render json: { data: ::TimeSessions::Serializer.row(session) }
+          render json: { data: ::LalabasePlus::TimeSessions::Serializer.row(session) }
         end
 
         # The core error body vocabulary: a domain refusal keeps its name in
@@ -114,13 +142,21 @@ module LalabasePlus
           render_refusal(:billed)
         end
 
-        def render_amendment_failure(outcome)
+        # A booking rule refusal (duration, date, start/end, tags) keeps its code
+        # in `error` so REST and MCP name the same reason. A model validation
+        # stays validation_failed; an unexpected failure names no database text.
+        def render_booking_refusal(booking)
+          render_error(error: booking.refusal.to_s, message: booking.message,
+                       status: :unprocessable_entity)
+        end
+
+        def render_write_failure(outcome)
           if outcome.refusal == :internal_error
-            # A failure the actor did not expect may name the database; never echo it.
             render_error(error: 'internal_error', status: :internal_server_error)
-          elsif ::TimeSessions::Booking::REFUSALS.include?(outcome.refusal)
-            render_error(error: 'validation_failed',
-                         errors: [::LalabasePlus::TimeSessions::Amendment.refusal_text(outcome.refusal)],
+          elsif ::LalabasePlus::TimeSessions::Booking::REFUSALS.include?(outcome.refusal)
+            render_error(error: outcome.refusal.to_s,
+                         message: outcome.message ||
+                                  ::LalabasePlus::TimeSessions::Amendment.refusal_text(outcome.refusal),
                          status: :unprocessable_entity)
           elsif outcome.refusal == :validation_failed
             render_error(error: 'validation_failed', errors: outcome.errors,
@@ -130,21 +166,40 @@ module LalabasePlus
           end
         end
 
-        # The fields R6 §3 allows. A PATCH is partial: an absent key keeps its
-        # value. Scalar strong params would silently drop a list/hash value (and an
-        # absent-looking duration would keep the old one), so the three inputs the
-        # Booking/Amendment rule must judge are passed through raw:
-        # Booking refuses a non-numeric duration or an unusable date, the ticket
-        # lookup refuses a non-UUID.
+        # The fields R6 §3 allows plus S5 tags and S7.2 start/end. A PATCH is
+        # partial: an absent key keeps its value. Scalar strong params would
+        # silently drop a list/hash value (and an absent-looking duration would
+        # keep the old one), so the inputs the Booking/Amendment rule must judge
+        # are passed through raw: Booking refuses a non-numeric duration or an
+        # unusable date/time, the ticket lookup refuses a non-UUID.
         def update_params
           input = params[:time_session]
           return {} if input.nil?
           raise ActionController::ParameterMissing, :time_session unless input.is_a?(ActionController::Parameters)
 
-          permitted = input.permit(*::LalabasePlus::TimeSessions::Amendment::FIELDS).to_h.symbolize_keys
-          %i[occurred_on duration_minutes ticket_id].each do |key|
+          permitted = input.permit(*(::LalabasePlus::TimeSessions::Amendment::FIELDS - [:tags]))
+                           .to_h.symbolize_keys
+          %i[occurred_on duration duration_minutes duration_string ticket_id start_time end_time].each do |key|
             permitted[key] = input[key] if input.key?(key)
           end
+          permitted[:tags] = input[:tags] if input.key?(:tags)
+          permitted
+        end
+
+        # Same shape for the create route (R6 §2, S5/S7.2): tags and the two
+        # clock values are the only list-like inputs. `duration` is the MCP/plan
+        # spelling of the core `duration_string`.
+        def create_params
+          input = params.require(:time_session)
+          raise ActionController::ParameterMissing, :time_session unless input.is_a?(ActionController::Parameters)
+
+          permitted = input.permit(:occurred_on, :duration, :duration_minutes, :duration_string, :description,
+                                   :customer_description, :start_time, :end_time).to_h.symbolize_keys
+          %i[occurred_on duration duration_minutes duration_string start_time end_time].each do |key|
+            permitted[key] = input[key] if input.key?(key)
+          end
+          permitted[:tags] = input[:tags] if input.key?(:tags)
+          permitted[:duration_string] = permitted.delete(:duration) if permitted.key?(:duration) && !permitted.key?(:duration_string)
           permitted
         end
       end
