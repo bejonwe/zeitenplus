@@ -37,6 +37,15 @@ de:
       billed: "Dieser Zeiteintrag ist bereits abgerechnet und kann nicht geändert werden."
       use_move_or_rebook: "Das Ticket gehört zu einem anderen Projekt. Verschiebe das Ticket oder buche einen neuen Eintrag."
       ticket_not_found: "Kein Ticket in diesem Projekt gefunden."
+      duration_mismatch: "Die angegebene Dauer passt nicht zu Start- und Endzeit."
+      end_not_after_start: "Die Endzeit muss nach der Startzeit liegen."
+      incomplete_time_range: "Gib Start- und Endzeit gemeinsam an, oder eine Startzeit mit einer Dauer."
+      time_invalid: "Start- und Endzeit müssen im Format HH:MM angegeben werden."
+      tag_invalid:
+        blank: "Ein Tag-Name darf nicht leer sein."
+        separator: "Ein Tag-Name darf kein Komma enthalten."
+        too_long: "Ein Tag-Name ist höchstens %{max} Zeichen lang."
+        not_a_list: "tags muss eine Liste von Tag-Namen sein."
       listing:
         invalid_from: "from muss ein Datum im Format JJJJ-MM-TT sein."
         invalid_to: "to muss ein Datum im Format JJJJ-MM-TT sein."

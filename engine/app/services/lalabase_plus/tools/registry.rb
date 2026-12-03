@@ -26,7 +26,8 @@ module LalabasePlus
         LalabasePlus::Tools::MergeTags,
         LalabasePlus::Tools::DeleteTag,
         LalabasePlus::Tools::ReplyByEmail,
-        LalabasePlus::Tools::CreateTicketPlus
+        LalabasePlus::Tools::CreateTicketPlus,
+        LalabasePlus::Tools::CreateTimeSessionPlus
       ].freeze
     end
   end

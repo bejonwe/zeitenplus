@@ -2,6 +2,38 @@
 
 Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
 
+## 0.13.0 — S5 time-entry tags, S7.2 booking and reads (R4 §2–3 time part, R1 §3–5)
+
+- `LalabasePlus::TimeSessions::Booking` is the one booking rule of the plus
+  surfaces: start/end (`"HH:MM"`, wall clock of the billing day) derive the
+  duration, a separately supplied duration must match (`duration_mismatch`),
+  an end at or before the start is `end_not_after_start`, a lone start or end
+  without the other half and without a duration is `incomplete_time_range`, and
+  a start plus a duration derives the end (a derived end past midnight writes
+  no span, the S7.1 rule). `duration_missing` stays the core rule. A booking
+  with start/end keeps the core `TimeSessions::Booking` and
+  `Actors::SaveTimeSession`; the span and the tag list are written in the same
+  transaction. An overlapping entry of the same creator on the same day is a
+  warning (`warnings: [{code: "overlaps_existing", time_session_id: …}]`), not
+  a refusal.
+- `POST /api/plus/v1/tickets/:ticket_id/time_sessions` (create: start/end,
+  tags, description, occurred_on, duration) and the extended
+  `PATCH /api/plus/v1/time_sessions/:id` (start/end, tags) are idempotent,
+  Pundit-authorized (ticket `:show?`, session `:create?`/`:update?`) and
+  bounded by the token's reach; a billed entry keeps the `billed` guard for
+  start/end as for duration. Tags replace the entry's list through
+  `Taggable#tag_list=`, normalised like the tag model; `tag_invalid` writes
+  nothing.
+- `LalabasePlus::TimeSessions::Serializer` adds `tags`, `start_time` and
+  `end_time` to every plus time read (list, show, create and update answer).
+  `tag=` filtering in the S4 listing already matches taggings on the entry and
+  on its ticket and is kept.
+- MCP+ `create_time_session_plus` (ticket_id, duration or start/end,
+  occurred_on, description, customer_description, tags) and the extended
+  `update_time_session`, both token-scoped, record-mode, mutating and appended
+  to the Registry; they answer the same row plus `warnings` as REST.
+- German and English strings for the new refusals; `plus_version` is 0.10.0.
+
 ## 0.12.0 — S7.3 backfill of start/end from descriptions (R1 §6)
 
 - `LalabasePlus::TimeSessions::SpanBackfill` reads a leading

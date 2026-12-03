@@ -4,7 +4,8 @@ module LalabasePlus
   module Tools
     # MCP+ update_time_session — one edit of one booking through the shared
     # LalabasePlus::TimeSessions::Amendment, the same rule PATCH
-    # /api/plus/v1/time_sessions/:id calls (R6 §3, §5).
+    # /api/plus/v1/time_sessions/:id calls (R6 §3, §5; S5 tags and S7.2
+    # start/end included).
     #
     # Token-scoped and record-mode: the entry is found within the token's reach,
     # then TimeSessionPolicy#update? is authorized under the record's own tenant
@@ -34,9 +35,12 @@ module LalabasePlus
       def self.description
         'Updates one time entry by its UUID. Only the fields you give change: occurred_on ' \
           '(YYYY-MM-DD or an ISO 8601 timestamp), duration_minutes (a whole number, at most ' \
-          '1440), description, customer_description, and ticket_id (a ticket in the SAME ' \
-          'project; to rebook on another project, move the ticket or create a new entry). ' \
-          'A billed entry cannot be changed. Returns the updated entry as JSON.'
+          '1440) or duration, start_time and end_time ("HH:MM", wall clock; giving both sets ' \
+          'the duration, giving start alone derives the end from the duration), description, ' \
+          'customer_description, tags (a list of names that replaces the entry\'s tags) and ' \
+          'ticket_id (a ticket in the SAME project; to rebook on another project, move the ' \
+          'ticket or create a new entry). A billed entry cannot be changed. Returns the ' \
+          'updated entry as JSON; warnings lists overlapping entries of the same day.'
       end
 
       def self.input_schema
@@ -46,8 +50,13 @@ module LalabasePlus
             time_session_id: { type: 'string', description: 'UUID of the time entry to update.' },
             occurred_on: { type: 'string', description: 'Date of the work, YYYY-MM-DD or an ISO 8601 timestamp.' },
             duration_minutes: { type: 'integer', description: 'Duration in minutes (1..1440).' },
+            duration: { type: 'string', description: 'Duration as "1:30" (h:mm), "90" (minutes) or "1.5" (hours).' },
+            start_time: { type: 'string', description: 'Start time of the work as "HH:MM" (wall clock).' },
+            end_time: { type: 'string', description: 'End time of the work as "HH:MM" (wall clock).' },
             description: { type: 'string', description: 'Internal description of the work.' },
             customer_description: { type: 'string', description: 'Description as shown to the customer.' },
+            tags: { type: 'array', items: { type: 'string' },
+                    description: 'Tag names; replaces the entry\'s tag list.' },
             ticket_id: { type: 'string',
                          description: 'UUID of a ticket in the same project, or null to clear the ticket.' }
           },
@@ -73,11 +82,17 @@ module LalabasePlus
           outcome = ::LalabasePlus::TimeSessions::Amendment.call(
             session: session, actor: context.actor, attributes: args.except(:time_session_id)
           )
-          next json_result(::TimeSessions::Serializer.row(outcome.session)) if outcome.success?
+          next json_result(row_with_warnings(outcome)) if outcome.success?
 
           result_for(outcome)
         end
       end
+
+      def self.row_with_warnings(outcome)
+        ::LalabasePlus::TimeSessions::Serializer.row(outcome.session)
+                                                .merge(warnings: outcome.warnings)
+      end
+      private_class_method :row_with_warnings
 
       def self.refused(refusal)
         ::Lalabase::Tools::Result.refused(::LalabasePlus::TimeSessions::Amendment.refusal_text(refusal), reason: refusal)
@@ -87,9 +102,10 @@ module LalabasePlus
         refusal = outcome.refusal
         return ::Lalabase::Tools::Result.new(error: 'update failed: unexpected error') if refusal == :internal_error
 
-        if ::TimeSessions::Booking::REFUSALS.include?(refusal)
-          return ::Lalabase::Tools::Result.invalid_input(
-            ::LalabasePlus::TimeSessions::Amendment.refusal_text(refusal)
+        if ::LalabasePlus::TimeSessions::Booking::REFUSALS.include?(refusal)
+          return ::Lalabase::Tools::Result.refused(
+            outcome.message || ::LalabasePlus::TimeSessions::Amendment.refusal_text(refusal),
+            reason: refusal
           )
         end
         return ::Lalabase::Tools::Result.invalid_input(Array(outcome.errors).join(', ')) if refusal == :validation_failed
