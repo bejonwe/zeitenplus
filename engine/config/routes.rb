@@ -7,6 +7,15 @@ LalabasePlus::Engine.routes.draw do
   scope module: 'lalabase_plus/api' do
     namespace :v1 do
       resource :me, only: :show, controller: 'me'
+
+      # R5: a ticket's move impact and the move itself. Member routes, so the
+      # public paths are /api/plus/v1/tickets/:id/move_preflight and …/move.
+      resources :tickets, only: [] do
+        member do
+          get :move_preflight
+          post :move
+        end
+      end
     end
 
     # MCP+ — the core tool list plus the plus tools, same token, one server.

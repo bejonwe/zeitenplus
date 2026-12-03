@@ -12,8 +12,9 @@ module PlusApiHelpers
     user
   end
 
-  def create_plus_token(user:, organisation:, read_only: true)
-    pat = build(:personal_access_token, user: user, organisations: [organisation], read_only: read_only)
+  def create_plus_token(user:, organisation:, read_only: true, projects: nil)
+    pat = build(:personal_access_token, user: user, organisations: [organisation], read_only: read_only,
+                                        project_scopes: projects ? { organisation => projects } : {})
     pat.token_hash = nil
     pat.token_prefix = nil
     pat.generate_token!
@@ -30,5 +31,5 @@ module PlusApiHelpers
 end
 
 RSpec.configure do |config|
-  config.include PlusApiHelpers, type: :request
+  config.include PlusApiHelpers
 end

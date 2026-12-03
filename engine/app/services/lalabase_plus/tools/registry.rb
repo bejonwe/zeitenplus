@@ -11,7 +11,10 @@ module LalabasePlus
     #
     # Steps add their tool classes here, in their own commit, in plan order.
     module Registry
-      MCP = [].freeze
+      MCP = [
+        # S2 (R5): the ticket move. Mutating, so a read-only token does not see it.
+        MoveTicket
+      ].freeze
     end
   end
 end
