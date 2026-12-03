@@ -26,10 +26,12 @@ module LalabasePlus
     private
 
     def plus_sync_time_session_span
-      # Only a save that actually changed the duration can make the span stale.
-      # This also keeps a span written earlier in the same transaction (the
-      # booking path) untouched: the save that follows it changes no duration.
+      # Only a save that actually changed the duration can make the span stale,
+      # and only an UPDATE can: a row that has just been created has no span yet
+      # (the booking path writes it afterwards), and looking one up for every
+      # created row is an N+1 on every bulk import.
       return unless saved_change_to_duration?
+      return if previously_new_record?
 
       span = LalabasePlus::TimeSessionSpan.find_by(time_session_id: id)
       return if span.nil?
