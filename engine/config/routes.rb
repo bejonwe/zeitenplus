@@ -7,6 +7,8 @@ LalabasePlus::Engine.routes.draw do
   scope module: 'lalabase_plus/api' do
     namespace :v1 do
       resource :me, only: :show, controller: 'me'
+      # R4 §1 — add/remove tag names on one ticket.
+      post 'tickets/:id/tags', to: 'ticket_tags#update'
     end
 
     # MCP+ — the core tool list plus the plus tools, same token, one server.

@@ -3,3 +3,10 @@ en:
     errors:
       forbidden: "Not allowed."
       not_found: "Not found."
+    tickets:
+      tags:
+        not_a_list: "add and remove must be lists of tag names (%{list} is not)."
+        tag_invalid:
+          blank: "A tag name cannot be blank."
+          separator: "A tag name cannot contain a comma."
+          too_long: "A tag name is at most %{max} characters long."
