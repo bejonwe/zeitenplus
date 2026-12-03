@@ -25,9 +25,15 @@ module LalabasePlus
       # What a call came to. `failure` is one of :status_not_allowed,
       # :assignee_not_allowed, :tag_invalid or :create_failed (the core actor's
       # own refusal, kept in `actor_result`). The surfaces word it themselves.
-      Outcome = Struct.new(:ticket, :failure, :messages, :actor_result, keyword_init: true) do
+      Outcome = Struct.new(:ticket, :failure, :messages, :actor_result, :deduplicated, keyword_init: true) do
         def success?
           !ticket.nil?
+        end
+
+        # A replayed external id (a re-delivered mail) answered with the ticket
+        # that already carries it; nothing was written.
+        def deduplicated?
+          deduplicated == true
         end
       end
 
@@ -56,9 +62,13 @@ module LalabasePlus
         @params = (params || {}).to_h.symbolize_keys
         @failure = nil
         @messages = []
+        @external_refs = normalized_refs
       end
 
       def call
+        existing = deduplicated_ticket
+        return Outcome.new(ticket: existing, deduplicated: true) if existing
+
         custom_attributes = custom_attribute_input
         status = validated_status(status_input(custom_attributes))
         return refused if @failure
@@ -141,6 +151,35 @@ module LalabasePlus
         ids
       end
 
+      # A ticket that already carries one of the refs is the answer: a
+      # re-delivered mail creates nothing, and a ref stored on a comment answers
+      # with that comment's ticket. The organisation bound is the project's.
+      def deduplicated_ticket
+        @external_refs.each do |entry|
+          ref = LalabasePlus::ExternalRef.find_by(organisation_id: @project.organisation_id,
+                                                  kind: entry[:kind], value: entry[:value])
+          next if ref.nil?
+
+          return ref.record if ref.record.is_a?(::Ticket) && ref.record.project_id == @project.id
+          return ref.record.ticket if ref.record.respond_to?(:ticket) && ref.record.ticket&.project_id == @project.id
+        end
+        nil
+      end
+
+      # [{kind:, value:}] from string or symbol keys; nil/absent is no ref.
+      def normalized_refs
+        raw = @params[:external_refs]
+        return [] if raw.nil?
+        return [{ kind: :invalid, value: nil }] unless raw.is_a?(Array)
+
+        raw.map do |entry|
+          next { kind: nil, value: nil } unless entry.respond_to?(:to_h)
+
+          attrs = entry.respond_to?(:to_unsafe_h) ? entry.to_unsafe_h : entry.to_h
+          attrs.to_h.symbolize_keys.slice(:kind, :value)
+        end
+      end
+
       def custom_attribute_input
         value = @params[:custom_attributes]
         value = value.to_unsafe_h if value.respond_to?(:to_unsafe_h)
@@ -157,6 +196,7 @@ module LalabasePlus
             raise ActiveRecord::Rollback unless result.success?
 
             @tag_change.write(ticket: result.resource, actor: @actor)
+            LalabasePlus::ExternalRefs::Record.call(record: result.resource, refs: @external_refs) if @external_refs.any?
           end
         end
 
@@ -165,6 +205,8 @@ module LalabasePlus
         Outcome.new(ticket: result.resource)
       rescue ActiveRecord::RecordInvalid => e
         Outcome.new(failure: :create_failed, messages: e.record.errors.full_messages)
+      rescue LalabasePlus::ExternalRefs::Record::Invalid => e
+        Outcome.new(failure: :external_ref_invalid, messages: [I18n.t("lalabase_plus.errors.#{e.code}")])
       end
 
       def save_params(custom_attributes, assignees)

@@ -14,7 +14,7 @@ module LalabasePlus
     # stays armed. Mutating (D3): a read-only token never reaches it, and the MCP+
     # dispatcher hides it from such a token's tool list.
     class CreateTicketPlus < Base
-      ARGUMENTS = %i[title description summary ticket_type assignee_ids status tags].freeze
+      ARGUMENTS = %i[title description summary ticket_type assignee_ids status tags external_refs].freeze
 
       def self.requires_actor?
         true
@@ -58,6 +58,13 @@ module LalabasePlus
             tags: {
               type: 'array', items: { type: 'string' },
               description: 'Tag names to set. Existing tags and new ones are both allowed.'
+            },
+            external_refs: {
+              type: 'array',
+              items: { type: 'object', properties: { kind: { type: 'string' }, value: { type: 'string' } },
+                       required: %w[kind value] },
+              description: 'External identifiers to store on the ticket (e.g. an email Message-ID). ' \
+                           'A value that already exists answers with the ticket that carries it instead of creating another.'
             }
           },
           required: ['title']
@@ -86,7 +93,7 @@ module LalabasePlus
       # core's wording, as create_ticket does, and never an exception's text.
       def self.refusal(outcome)
         case outcome.failure
-        when :status_not_allowed, :assignee_not_allowed, :tag_invalid
+        when :status_not_allowed, :assignee_not_allowed, :tag_invalid, :external_ref_invalid
           Result.refused(outcome.messages.join(', '), reason: outcome.failure)
         else
           Result.refused("create failed: #{Array(outcome.messages).join(', ')}",
