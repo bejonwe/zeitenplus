@@ -47,6 +47,12 @@ de:
       invalid_color: "Die Farbe muss ein Hex-Wert wie #f59e0b sein"
       value_invalid: "Der Optionswert fehlt, wird bereits von einer anderen Option verwendet oder ändert eine Option, die es nicht gibt"
       option_in_use: "Die Option %{value} wird von Tickets verwendet; führe sie stattdessen mit einer anderen Option zusammen"
+    move_ticket:
+      same_project: "Das Ticket liegt bereits in diesem Projekt."
+      target_not_reachable: "Zielprojekt nicht gefunden."
+      has_hierarchy: "Tickets mit Unteraufgaben oder einem übergeordneten Ticket können nicht verschoben werden."
+      conflict: "Das Ticket konnte wegen eines Nummernkonflikts nicht verschoben werden. Bitte erneut versuchen."
+      failed: "Das Ticket konnte nicht verschoben werden."
   # The engine's own activity keys. The core files carry the rest; these two are
   # the audit row of LalabasePlus::Actors::DestroyTag.
   activities:

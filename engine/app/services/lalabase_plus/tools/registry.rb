@@ -13,6 +13,7 @@ module LalabasePlus
     module Registry
       MCP = [
         LalabasePlus::Tools::SetTicketTags,
+        LalabasePlus::Tools::MoveTicket,
         LalabasePlus::Tools::ListTimeSessions,
         LalabasePlus::Tools::UpdateTimeSession,
         LalabasePlus::Tools::DeleteTimeSession,
