@@ -24,7 +24,8 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
     plus = tool_names('/api/plus/mcp', write_headers)
 
     expect(plus.first(core.length)).to eq(core)
-    expect(plus.drop(core.length)).to eq(LalabasePlus::Tools::Registry::MCP.map(&:tool_name))
+    visible = LalabasePlus::Tools::Registry::MCP.reject(&:admin?).map(&:tool_name)
+    expect(plus.drop(core.length)).to eq(visible)
   end
 
   it 'keeps the core server name' do

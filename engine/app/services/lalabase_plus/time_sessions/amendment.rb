@@ -144,7 +144,7 @@ module LalabasePlus
       end
 
       def save(attributes)
-        result = Actors::SaveTimeSession.call(
+        result = ::Actors::SaveTimeSession.call(
           time_session: @session, attributes: attributes,
           group_change: { requested: false, group: nil }, current_user: @actor
         )
