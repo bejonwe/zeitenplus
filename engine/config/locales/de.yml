@@ -3,3 +3,8 @@ de:
     errors:
       forbidden: "Nicht erlaubt."
       not_found: "Nicht gefunden."
+    ticket_attribute_options:
+      invalid_system_function: "%{key} ist keine Systemfunktion"
+      invalid_color: "Die Farbe muss ein Hex-Wert wie #f59e0b sein"
+      value_invalid: "Der Optionswert fehlt, wird bereits von einer anderen Option verwendet oder ändert eine Option, die es nicht gibt"
+      option_in_use: "Die Option %{value} wird von Tickets verwendet; führe sie stattdessen mit einer anderen Option zusammen"

@@ -2,6 +2,22 @@
 
 Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
 
+## 0.3.0 — S10 status options (R3)
+
+- `LalabasePlus::Actors::SaveTicketAttributeOption`: add or update ONE option of
+  a select/multiselect definition (value, de/en labels, hex colour, System
+  Functions, optional position) through the model, with coded refusals
+  `invalid_system_function`, `invalid_color`, `value_invalid` and
+  `option_in_use`. An existing value is updated, so a retry is idempotent.
+- `LalabasePlus::Actors::MergeTicketAttributeOption` wraps the core merge actor
+  (tickets move, then the source option is removed).
+- REST under `/api/plus/v1`: `POST …/ticket_attribute_definitions/:definition_id/options`,
+  `PATCH …/options/:value`, `POST …/options/:value/merge` (`{ into: }`). The
+  definition is addressed by id or name (`status`); writes need the R9 admin
+  grant and `ProjectPolicy#update?`, and carry `Idempotency-Key`.
+- MCP+ `upsert_status_option` (with `apply_to_all_projects` and per-project
+  results) and `merge_status_option`, both admin-only and mutating.
+
 ## 0.2.0 — S8 admin permission (R9)
 
 - `plus_token_permissions` (one row per personal access token, `admin_writes`
