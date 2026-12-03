@@ -31,6 +31,18 @@ de:
       invalid_color: "Die Farbe muss ein Hex-Wert wie #f59e0b sein"
       value_invalid: "Der Optionswert fehlt, wird bereits von einer anderen Option verwendet oder ändert eine Option, die es nicht gibt"
       option_in_use: "Die Option %{value} wird von Tickets verwendet; führe sie stattdessen mit einer anderen Option zusammen"
+  # The engine's own activity keys. The core files carry the rest; these two are
+  # the audit row of LalabasePlus::Actors::DestroyTag.
+  activities:
+    messages:
+      tag:
+        deleted: "Tag „%{tag_name}“ gelöscht (%{actor})"
+    tag:
+      deleted: Tag gelöscht
+  services:
+    actors:
+      destroy_tag:
+        not_found: "Der Tag existiert nicht mehr."
   activerecord:
     errors:
       models:

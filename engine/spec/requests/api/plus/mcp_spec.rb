@@ -18,14 +18,14 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
   end
 
   it 'serves the core tool list, unchanged and in the same order, then the plus tools' do
-    write_token = create_plus_token(user: user, organisation: organisation, read_only: false)
-    write_headers = plus_auth_headers(write_token).merge('Content-Type' => 'application/json')
-    core = tool_names('/api/mcp', write_headers)
-    plus = tool_names('/api/plus/mcp', write_headers)
+    core = tool_names('/api/mcp')
+    plus = tool_names
 
-    expect(plus.first(core.length)).to eq(core)
-    visible = LalabasePlus::Tools::Registry::MCP.reject(&:admin?).map(&:tool_name)
-    expect(plus.drop(core.length)).to eq(visible)
+    expect(plus.first(core.size)).to eq(core)
+    # This token is read-only, so only the reading plus tools follow.
+    expect(plus.drop(core.size)).to eq(
+      LalabasePlus::Tools::Registry::MCP.reject(&:mutating?).map(&:tool_name)
+    )
   end
 
   it 'keeps the core server name' do

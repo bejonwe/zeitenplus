@@ -19,7 +19,11 @@ module LalabasePlus
         LalabasePlus::Tools::CreateProject,
         LalabasePlus::Tools::UpdateProject,
         LalabasePlus::Tools::UpsertStatusOption,
-        LalabasePlus::Tools::MergeStatusOption
+        LalabasePlus::Tools::MergeStatusOption,
+        LalabasePlus::Tools::ListTags,
+        LalabasePlus::Tools::RenameTag,
+        LalabasePlus::Tools::MergeTags,
+        LalabasePlus::Tools::DeleteTag
       ].freeze
     end
   end
