@@ -2,6 +2,22 @@
 
 Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
 
+## 0.6.0 — S7.1 time span sidecar and write interception
+
+- `plus_time_session_spans`: one row per time entry (time_session_id is the
+  primary key and a cascading FK), `start_time`/`end_time` as wall-clock
+  `time without time zone`; a hard delete removes the span, a soft delete
+  keeps it.
+- `LalabasePlus::TimeSessionSpan` (inverse of `TimeSession`, end after start,
+  `duration_minutes`) and the Tier A `TimeSessionSpanCallbacks` concern,
+  installed from `LalabasePlus::Hooks.install!`. Every core write that goes
+  through `TimeSession#save` now keeps the span consistent: a duration change
+  keeps the start and moves the end; an end past midnight drops the span and
+  logs the time entry ID.
+- Contract spec pins the core web/REST/MCP/billing write paths and rejects a
+  bulk `update_all` that would change a time entry's duration.
+- No booking API, read surface or web form yet (S7.2–S7.4).
+
 ## 0.5.0 — S4 time entries (R6)
 
 - `LalabasePlus::TimeSessions::Listing` filters `from`, `to`, `project_id`,
