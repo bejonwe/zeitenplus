@@ -2,6 +2,18 @@
 
 Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
 
+## 0.2.0 — S8 admin permission (R9)
+
+- `plus_token_permissions` (one row per personal access token, `admin_writes`
+  default false) and `LalabasePlus::Permissions.admin_writes?`: true only for a
+  write token that is not a device token and holds the grant.
+- `bin/rake 'plus:tokens:grant_admin[<id>]'`, `revoke_admin[<id>]` and
+  `plus:tokens:list`.
+- `GET /api/plus/v1/me` reports the real `admin_writes`; MCP+ hides admin tools
+  from tokens without it, immediately after a revoke.
+- `LalabasePlus::Api::V1::BaseController#require_admin_writes!` for the
+  configuration endpoints of the later steps.
+
 ## 0.1.0 — S0.2 engine skeleton and MCP+
 
 - `LalabasePlus::Engine` under `plus/engine/`, booted by
