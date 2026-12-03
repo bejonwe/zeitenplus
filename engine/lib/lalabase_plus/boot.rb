@@ -74,7 +74,6 @@ module LalabasePlus
         application.routes.prepend do
           mount engine => '/api/plus', as: :lalabase_plus
         end
-        application.reload_routes!
       end
     end
 
