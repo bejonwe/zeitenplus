@@ -243,6 +243,18 @@ RSpec.describe 'POST /api/plus/v1/projects/:project_id/tickets', type: :request 
       in_org { expect(Ticket.count).to eq(1) }
     end
 
+    it 'refuses a replay that names another parent than the stored ticket has' do
+      refs = [{ kind: 'email_message_id', value: '<abc@example.org>' }]
+      parent = create_plus_ticket(project: project, creator: user)
+      post_ticket(body.merge(external_refs: refs))
+
+      post_ticket(body.merge(title: 'Zweite Zustellung', parent_id: parent.id, external_refs: refs))
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json_body['reason']).to eq('parent_mismatch')
+      in_org { expect(project.tickets.count).to eq(2) }
+    end
+
     it 'refuses a malformed ref and creates nothing' do
       post_ticket(body.merge(external_refs: [{ kind: '', value: '<abc@example.org>' }]))
 

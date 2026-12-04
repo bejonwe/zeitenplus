@@ -29,7 +29,7 @@ module Zeitenplus
     # Entry point: call
     class CreateWithExtras
       # What a call came to. `failure` is one of :parent_invalid,
-      # :parent_not_found, :status_not_allowed, :assignee_not_allowed,
+      # :parent_not_found, :parent_mismatch, :status_not_allowed, :assignee_not_allowed,
       # :tag_invalid, :external_ref_invalid or :create_failed (the core actor's
       # own refusal, kept in `actor_result`). The surfaces word it themselves.
       Outcome = Struct.new(:ticket, :failure, :messages, :actor_result, :deduplicated, keyword_init: true) do
@@ -44,7 +44,7 @@ module Zeitenplus
         end
       end
 
-      def self.call(project:, actor:, params:, token: nil)
+      def self.call(project:, actor:, params:, token:)
         new(project: project, actor: actor, params: params, token: token).call
       end
 
@@ -64,7 +64,7 @@ module Zeitenplus
         }
       end
 
-      def initialize(project:, actor:, params:, token: nil)
+      def initialize(project:, actor:, params:, token:)
         @project = project
         @actor = actor
         @params = (params || {}).to_h.symbolize_keys
@@ -74,12 +74,16 @@ module Zeitenplus
         @external_refs = normalized_refs
       end
 
+      # The parent is checked before the replay lookup, so a replayed external
+      # ref never answers a malformed, foreign or missing parent_id with success,
+      # and a replay asking for another parent than the stored ticket has is
+      # refused rather than answered with a ticket the caller did not ask for.
       def call
-        existing = deduplicated_ticket
-        return Outcome.new(ticket: existing, deduplicated: true) if existing
-
         parent_id = validated_parent_id
         return refused if @failure
+
+        existing = deduplicated_ticket
+        return replayed(existing, parent_id) if existing
 
         custom_attributes = custom_attribute_input
         status = validated_status(status_input(custom_attributes))
@@ -212,6 +216,17 @@ module Zeitenplus
           return ref.record.ticket if ref.record.respond_to?(:ticket) && ref.record.ticket&.project_id == @project.id
         end
         nil
+      end
+
+      # A requested parent must be the one the replayed ticket already has;
+      # without a parent_id the stored ticket is the answer as before.
+      def replayed(existing, parent_id)
+        if parent_id && existing.parent_id.to_s != parent_id
+          refuse(:parent_mismatch, [message_for(:parent_mismatch)])
+          return refused
+        end
+
+        Outcome.new(ticket: existing, deduplicated: true)
       end
 
       # [{kind:, value:}] from string or symbol keys; nil/absent is no ref.

@@ -93,7 +93,7 @@ module Zeitenplus
         json_result(Zeitenplus::Tickets::CreateWithExtras.payload(outcome.ticket, current_user: context.actor))
       end
 
-      # The extras keep their own refusal reason (parent_not_found,
+      # The extras keep their own refusal reason (parent_not_found, parent_mismatch,
       # status_not_allowed, assignee_not_allowed, tag_invalid, external_ref_invalid),
       # while malformed parent_id returns invalid_input. A core create failure keeps
       # the core's wording, as create_ticket does, and never an exception's text.
@@ -101,7 +101,8 @@ module Zeitenplus
         case outcome.failure
         when :parent_invalid
           Result.invalid_input(outcome.messages.join(', '))
-        when :status_not_allowed, :assignee_not_allowed, :tag_invalid, :external_ref_invalid, :parent_not_found
+        when :status_not_allowed, :assignee_not_allowed, :tag_invalid, :external_ref_invalid, :parent_not_found,
+             :parent_mismatch
           Result.refused(outcome.messages.join(', '), reason: outcome.failure)
         else
           Result.refused("create failed: #{Array(outcome.messages).join(', ')}",

@@ -13,7 +13,7 @@ module Zeitenplus
       Result = Struct.new(:ticket, :rows, :counts_cache, :ancestors, :progress, :page, :per_page, :total,
                           keyword_init: true)
 
-      def self.call(ticket:, current_user:, token: nil, page: nil, per_page: nil)
+      def self.call(ticket:, current_user:, token:, page: nil, per_page: nil)
         new(ticket: ticket, current_user: current_user, token: token, page: page, per_page: per_page).call
       end
 
@@ -45,7 +45,7 @@ module Zeitenplus
         end
       end
 
-      def initialize(ticket:, current_user:, token: nil, page: nil, per_page: nil)
+      def initialize(ticket:, current_user:, token:, page: nil, per_page: nil)
         @ticket = ticket
         @current_user = current_user
         @token = token

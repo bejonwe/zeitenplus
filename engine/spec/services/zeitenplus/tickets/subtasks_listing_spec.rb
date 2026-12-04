@@ -40,7 +40,7 @@ RSpec.describe Zeitenplus::Tickets::SubtasksListing do
       create_plus_ticket(project: project, creator: user, title: 'Grandchild B', parent: child1,
                          custom_attributes: { 'status' => 'open' })
 
-      result = described_class.call(ticket: parent, current_user: user)
+      result = described_class.call(ticket: parent, current_user: user, token: nil)
       payload = described_class.payload(result, current_user: user)
 
       expect(payload[:data].map { |row| row[:id] }).to eq([child1.id, child2.id, child3.id])
@@ -64,8 +64,8 @@ RSpec.describe Zeitenplus::Tickets::SubtasksListing do
       parent = create_plus_ticket(project: project, creator: user, title: 'Parent', parent: root)
       child = create_plus_ticket(project: project, creator: user, title: 'Child', parent: parent)
 
-      root_payload = described_class.payload(described_class.call(ticket: root, current_user: user), current_user: user)
-      child_payload = described_class.payload(described_class.call(ticket: child, current_user: user), current_user: user)
+      root_payload = described_class.payload(described_class.call(ticket: root, current_user: user, token: nil), current_user: user)
+      child_payload = described_class.payload(described_class.call(ticket: child, current_user: user, token: nil), current_user: user)
 
       expect(root_payload.dig(:meta, :ancestors)).to eq([])
       expect(child_payload.dig(:meta, :ancestors)).to eq([
@@ -82,14 +82,14 @@ RSpec.describe Zeitenplus::Tickets::SubtasksListing do
         create_plus_ticket(project: project, creator: user, title: "Child #{idx + 1}", parent: parent)
       end
 
-      result = described_class.call(ticket: parent, current_user: user, page: 2, per_page: 2)
+      result = described_class.call(ticket: parent, current_user: user, token: nil, page: 2, per_page: 2)
       payload = described_class.payload(result, current_user: user)
 
       expect(payload[:data].map { |row| row[:id] }).to eq([children[2].id])
       expect(payload[:meta]).to include(page: 2, per_page: 2, total: 3)
 
       expect do
-        described_class.call(ticket: parent, current_user: user, page: ListPaging::MAX_PAGE + 1)
+        described_class.call(ticket: parent, current_user: user, token: nil, page: ListPaging::MAX_PAGE + 1)
       end.to raise_error(ListPaging::InvalidArgument)
     end
 
@@ -103,7 +103,7 @@ RSpec.describe Zeitenplus::Tickets::SubtasksListing do
       grant_ticket_access(user: no_access_user, project: project, access: :no_access)
 
       limited_result = described_class.call(ticket: parent, current_user: user, token: limited_token)
-      no_access_result = described_class.call(ticket: parent, current_user: no_access_user)
+      no_access_result = described_class.call(ticket: parent, current_user: no_access_user, token: nil)
 
       expect(limited_result.rows).to be_empty
       expect(limited_result.total).to eq(0)

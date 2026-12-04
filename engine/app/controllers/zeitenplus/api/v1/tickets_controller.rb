@@ -27,7 +27,7 @@ module Zeitenplus
         # the core's 500.
         FAILURE_STATUS = { conflict: :conflict, internal_error: :internal_server_error }.freeze
         REFUSAL_FAILURES = %i[
-          status_not_allowed assignee_not_allowed tag_invalid external_ref_invalid parent_not_found
+          status_not_allowed assignee_not_allowed tag_invalid external_ref_invalid parent_not_found parent_mismatch
         ].freeze
 
         # POST /api/plus/v1/projects/:project_id/tickets

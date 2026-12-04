@@ -4,8 +4,10 @@ require_relative '../engine_helper'
 
 # Contract specs pinning the core sub-task surfaces that Zeiten+ relies on:
 # Ticket associations/validations, Actors::SaveTicket parent_id support,
-# Tickets::Serializer#summary, Tickets::SubtaskCountsCache, Tickets::Ancestry,
-# and Tickets::ReadableForToken.
+# Tickets::Serializer#summary and #preload_status_functions,
+# Tickets::SubtaskCountsCache, Tickets::Ancestry, Tickets::ReadableForToken
+# (token: required), Lalabase::Uuid, Lalabase::Tools::TicketNumber, ListPaging,
+# and Api::V1::ReadableTicket#with_readable_ticket.
 RSpec.describe 'ticket sub-tasks core contract' do
   let(:organisation) { create(:organisation) }
   let(:user) { create_plus_actor(organisation: organisation) }
@@ -101,6 +103,40 @@ RSpec.describe 'ticket sub-tasks core contract' do
         token: token
       )
       expect(readable.pluck(:id)).to contain_exactly(done_child.id, open_child.id)
+    end
+  end
+
+  it 'keeps the keyword signatures SubtasksListing and CreateWithExtras call' do
+    expect(Tickets::Serializer.instance_method(:preload_status_functions).parameters).to eq([%i[req project_ids]])
+    expect(Tickets::ReadableForToken.instance_method(:initialize).parameters).to include(%i[keyreq token])
+    expect(ListPaging.method(:per_page).parameters).to eq([%i[req value], %i[keyreq default], %i[keyreq max]])
+    expect(ListPaging::InvalidArgument.ancestors).to include(ArgumentError)
+    expect(Api::V1::ReadableTicket.private_instance_methods).to include(:with_readable_ticket)
+    expect(Api::V1::ReadableTicket.instance_method(:with_readable_ticket).parameters)
+      .to eq([%i[req id], %i[key preload], %i[block &]])
+    expect(Zeitenplus::Api::V1::TicketsController.ancestors).to include(Api::V1::ReadableTicket)
+  end
+
+  it 'parses ids, numbers, and paging the way the sub-task surfaces expect' do
+    id = SecureRandom.uuid
+    expect(Lalabase::Uuid.valid?(id.delete('-').upcase)).to be(true)
+    expect(Lalabase::Uuid.valid?('keine-uuid')).to be(false)
+    expect(Lalabase::Uuid.dashed(" #{id.delete('-').upcase} ")).to eq(id)
+    expect(Lalabase::Uuid.dashed('keine-uuid')).to be_nil
+
+    expect(Lalabase::Tools::TicketNumber.parse('#187')).to eq(187)
+    expect(Lalabase::Tools::TicketNumber.parse('abc')).to be_nil
+
+    expect(ListPaging.page(nil)).to eq(1)
+    expect(ListPaging.per_page(nil, default: 25, max: 100)).to eq(25)
+    expect(ListPaging.per_page(500, default: 25, max: 100)).to eq(100)
+    expect { ListPaging.page(ListPaging::MAX_PAGE + 1) }.to raise_error(ListPaging::InvalidArgument)
+  end
+
+  it 'preloads status functions on Tickets::Serializer for the listed project' do
+    in_org do
+      serializer = Tickets::Serializer.new(current_user: user)
+      expect { serializer.preload_status_functions([project.id]) }.not_to raise_error
     end
   end
 end

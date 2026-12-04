@@ -177,6 +177,30 @@ RSpec.describe Zeitenplus::Tickets::CreateWithExtras do
       end
     end
 
+    it 'checks parent_id before answering a replayed external ref' do
+      refs = [{ kind: 'email_message_id', value: '<replay@example.org>' }]
+      parent = create_plus_ticket(project: project, creator: user, title: 'Parent')
+      other_parent = create_plus_ticket(project: project, creator: user, title: 'Other parent')
+      sibling_parent = create_plus_ticket(project: create_plus_project(organisation), creator: user)
+      original = call_with({ title: 'Original', parent_id: parent.id, external_refs: refs }).ticket
+
+      malformed = call_with({ title: 'Replay', parent_id: 'keine-uuid', external_refs: refs })
+      foreign = call_with({ title: 'Replay', parent_id: sibling_parent.id, external_refs: refs })
+      mismatch = call_with({ title: 'Replay', parent_id: other_parent.id, external_refs: refs })
+      same = call_with({ title: 'Replay', parent_id: parent.id.delete('-'), external_refs: refs })
+      without_parent = call_with({ title: 'Replay', external_refs: refs })
+
+      expect(malformed.failure).to eq(:parent_invalid)
+      expect(foreign.failure).to eq(:parent_not_found)
+      expect(mismatch.failure).to eq(:parent_mismatch)
+      expect(mismatch.messages).to eq([I18n.t('zeitenplus.tickets.create_with_extras.parent_mismatch')])
+      [same, without_parent].each do |outcome|
+        expect(outcome).to be_deduplicated
+        expect(outcome.ticket).to eq(original)
+      end
+      in_org { expect(project.tickets.count).to eq(3) }
+    end
+
     it 'rolls back the sub-task when status, tag, external_ref, or core create fails' do
       parent = create_plus_ticket(project: project, creator: user)
 

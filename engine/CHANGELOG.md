@@ -9,7 +9,9 @@ Newest first. One entry per release.
   `Tickets::ReadableForToken`, refusing malformed input as `parent_invalid` and
   missing, foreign-project, foreign-org, or out-of-reach parents identically as
   `parent_not_found` with no existence leak) and includes `parent_id` in
-  `CreateWithExtras.payload` on both REST+ and MCP+.
+  `CreateWithExtras.payload` on both REST+ and MCP+. `parent_id` is validated
+  before the external-ref replay lookup, and a replay asking for a different
+  parent than the stored ticket has is refused as `parent_mismatch`.
 - MCP+ `create_ticket_plus` accepts optional `parent_id` for sub-task creation.
 - `Zeitenplus::Tickets::SubtasksListing` lists a ticket's direct sub-tasks
   ordered by number with per-child nested `subtasks` counts, parent `progress`
