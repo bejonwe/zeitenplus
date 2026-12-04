@@ -19,8 +19,16 @@ release `Dockerfile`, tests, and CI build against.
 3. **Overlap check:** Read the upstream release notes (`CHANGELOG.md` in that tag). If upstream added
    a feature the engine duplicates, switch the engine to delegate to upstream or retire the duplicate
    path and migrate cleanly.
-4. **Merge to `main`:** CI builds and pushes multi-arch (`linux/amd64`, `linux/arm64`) images to
-   `ghcr.io/bejonwe/lalabaseplus:<tag>-<short_sha>`, `:<tag>`, and `:latest`.
+4. **Merge to `main`:** The upgrade PR also bumps `ARG LALABASE_TAG` in `Dockerfile`;
+   `./script/docker_check` fails if the two drift apart. Deployments pull the new commit and rebuild
+   (`docker compose -f compose.yml -f compose.override.yml build --pull && … up -d`), together with
+   upstream's `compose.yml` from the same tag.
+5. **Private image:** Every green push to `main` (or a manual run) pushes multi-arch
+   (`linux/amd64`, `linux/arm64`) images to `ghcr.io/bejonwe/zeitenplus:<tag>-<short_sha>`,
+   `:<tag>`, and `:latest`. The package must stay private: a public build of modified Lalabase must
+   not carry the Lalabase name and logo (upstream `TRADEMARKS.md`). `script/ghcr_private_check` runs
+   before and after the push and fails the job if the image can be pulled anonymously. Pulling it
+   needs `docker login ghcr.io` with a token that has `read:packages`.
 
 ## How the engine attaches without core edits
 

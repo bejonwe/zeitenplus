@@ -13,8 +13,17 @@ if [ "${1:-}" = "--no-build" ]; then
 fi
 
 TAG="$(tr -d '[:space:]' < "${ROOT}/UPSTREAM_VERSION")"
-IMAGE="${IMAGE:-lalabaseplus:check-${TAG}}"
-PROJECT_NAME="lalabaseplus-check-$$"
+IMAGE="${IMAGE:-zeitenplus:check-${TAG}}"
+PROJECT_NAME="zeitenplus-check-$$"
+
+# Deployments build the Dockerfile without build args, so its default base tag
+# must match UPSTREAM_VERSION.
+DOCKERFILE_TAG="$(sed -nE 's/^ARG LALABASE_TAG=(.*)$/\1/p' "${ROOT}/Dockerfile")"
+if [ "${DOCKERFILE_TAG}" != "${TAG}" ]; then
+  echo "Dockerfile ARG LALABASE_TAG=${DOCKERFILE_TAG} does not match UPSTREAM_VERSION=${TAG}" >&2
+  exit 1
+fi
+
 TMP_DIR="$(mktemp -d)"
 
 finish() {

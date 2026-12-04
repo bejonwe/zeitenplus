@@ -63,11 +63,12 @@ jobs:
           CURRENT="${{ steps.tag.outputs.current }}"
           BRANCH="upgrade/${TARGET}"
 
-          git config user.name "lalabaseplus-bot"
-          git config user.email "lalabaseplus-bot@users.noreply.github.com"
+          git config user.name "zeitenplus-bot"
+          git config user.email "zeitenplus-bot@users.noreply.github.com"
           git switch -c "${BRANCH}"
           printf '%s\n' "${TARGET}" > UPSTREAM_VERSION
-          git add UPSTREAM_VERSION
+          sed -i -E "s/^ARG LALABASE_TAG=.*/ARG LALABASE_TAG=${TARGET}/" Dockerfile
+          git add UPSTREAM_VERSION Dockerfile
           git commit -m "chore(upstream): bump UPSTREAM_VERSION to ${TARGET}"
           git push --force origin "${BRANCH}"
 

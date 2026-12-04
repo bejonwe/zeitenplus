@@ -1,24 +1,41 @@
-# Example Compose override to run Lalabase Plus with upstream's compose.yml.
+# Compose override that runs Zeiten+ for Lalabase with upstream's compose.yml.
 #
-# Copy next to upstream's compose.yml (checked out at the matching release tag)
-# and run:
-#   docker compose -f compose.yml -f compose.override.yml pull
+# Zeiten+ is not published as a public image. Compose builds it locally from
+# this repository's Dockerfile, which layers the engine onto the official
+# upstream image (FROM ghcr.io/lalabase/lalabase:<UPSTREAM_VERSION>).
+#
+#   git clone https://github.com/bejonwe/zeitenplus.git
+#   cp zeitenplus/compose.override.example.yml compose.override.yml
+#   docker compose -f compose.yml -f compose.override.yml build --pull
 #   docker compose -f compose.yml -f compose.override.yml up -d
 #
+# Place it next to upstream's compose.yml, checked out at the tag in
+# zeitenplus/UPSTREAM_VERSION. The checked-out zeitenplus commit decides which
+# upstream release the image is built on, so LALABASE_VERSION in .env has no
+# effect on these services.
+#
 # Optional .env variables:
-#   LALABASE_PLUS_VERSION=2026.12.1
+#   ZEITENPLUS_SRC=./zeitenplus      # path (or git URL) of this repository
 #   PLUS_N8N_EMAIL_WEBHOOK_URL=https://n8n.example.com/webhook/lalabase-email-reply
 #   PLUS_WEBHOOK_SECRET=your-hmac-secret
+#   LALABASE_PLUS=0                  # boot without the engine, for bisecting
+
+x-zeitenplus-env: &zeitenplus-env
+  PLUS_N8N_EMAIL_WEBHOOK_URL: ${PLUS_N8N_EMAIL_WEBHOOK_URL:-}
+  PLUS_WEBHOOK_SECRET: ${PLUS_WEBHOOK_SECRET:-}
 
 services:
+  # web builds the image; worker runs the same local image. Rebuild after
+  # pulling a new zeitenplus commit with `docker compose ... build --pull`.
   web:
-    image: ghcr.io/bejonwe/lalabaseplus:${LALABASE_PLUS_VERSION:-2026.12.1}
+    image: zeitenplus:local
+    build:
+      context: ${ZEITENPLUS_SRC:-./zeitenplus}
     environment:
-      PLUS_N8N_EMAIL_WEBHOOK_URL: ${PLUS_N8N_EMAIL_WEBHOOK_URL:-}
-      PLUS_WEBHOOK_SECRET: ${PLUS_WEBHOOK_SECRET:-}
+      <<: *zeitenplus-env
 
   worker:
-    image: ghcr.io/bejonwe/lalabaseplus:${LALABASE_PLUS_VERSION:-2026.12.1}
+    image: zeitenplus:local
+    pull_policy: never
     environment:
-      PLUS_N8N_EMAIL_WEBHOOK_URL: ${PLUS_N8N_EMAIL_WEBHOOK_URL:-}
-      PLUS_WEBHOOK_SECRET: ${PLUS_WEBHOOK_SECRET:-}
+      <<: *zeitenplus-env

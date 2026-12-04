@@ -1,6 +1,6 @@
 # Repository Guidelines
 
-`lalabaseplus` holds only the `lalabase_plus` Rails engine (`engine/`), the two thin overlay files
+`zeitenplus` (Zeiten+ for Lalabase) holds only the `lalabase_plus` Rails engine (`engine/`), the two thin overlay files
 (`overlay/`), the derived `Dockerfile`, and test/CI tooling. Upstream Lalabase source is never
 committed here; `./script/upstream` checks out the tag in `UPSTREAM_VERSION` into `./upstream`
 (gitignored) and symlinks `engine/` and `overlay/` into place.

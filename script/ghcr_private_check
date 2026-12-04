@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Fails when a GHCR image can be pulled without credentials, i.e. when the
+# package is public. Zeiten+ images must stay private: a public build of
+# modified Lalabase would carry the Lalabase name and logo (upstream
+# TRADEMARKS.md). A package that does not exist yet counts as private.
+#
+#   script/ghcr_private_check ghcr.io/bejonwe/zeitenplus [tag]
+set -euo pipefail
+
+IMAGE="${1:?usage: script/ghcr_private_check ghcr.io/<owner>/<name> [tag]}"
+TAG="${2:-latest}"
+REPO="${IMAGE#ghcr.io/}"
+
+token="$(curl -sS "https://ghcr.io/token?scope=repository:${REPO}:pull" \
+  | sed -nE 's/.*"token":"([^"]+)".*/\1/p' || true)"
+
+if [ -z "${token}" ]; then
+  echo "${IMAGE} is private (no anonymous pull token)."
+  exit 0
+fi
+
+code="$(curl -sS -o /dev/null -w '%{http_code}' \
+  -H "Authorization: Bearer ${token}" \
+  -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+  "https://ghcr.io/v2/${REPO}/manifests/${TAG}")"
+
+if [ "${code}" = "200" ]; then
+  echo "::error::${IMAGE}:${TAG} is PUBLIC. Set the GHCR package to private (Package settings > Danger Zone > Change visibility)." >&2
+  exit 1
+fi
+
+echo "${IMAGE} is private (anonymous manifest request returned ${code})."
