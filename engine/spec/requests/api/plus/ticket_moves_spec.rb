@@ -3,7 +3,7 @@
 require_relative '../../../engine_helper'
 
 # R5 — the ticket move over /api/plus/v1. The rule and the actor are core
-# (LalabasePlus::Tickets::MoveRequest over Actors::MoveTicket); these examples
+# (Zeitenplus::Tickets::MoveRequest over Actors::MoveTicket); these examples
 # pin the two doors: the impact preview and the move, with the web move's
 # authorization (TicketPolicy#move? on the source, tickets write on the target),
 # the token's reach and the read-only gate.

@@ -20,7 +20,7 @@ RSpec.describe 'MCP+ status option tools surface', type: :request do
   end
 
   it 'appends both tools after every core tool for a granted token' do
-    LalabasePlus::Permissions.grant_admin!(token)
+    Zeitenplus::Permissions.grant_admin!(token)
 
     names = tool_names
     core = tool_names(headers, '/api/mcp')
@@ -34,16 +34,16 @@ RSpec.describe 'MCP+ status option tools surface', type: :request do
   end
 
   it 'hides them from a read-only token even after a grant' do
-    LalabasePlus::Permissions.grant_admin!(token)
+    Zeitenplus::Permissions.grant_admin!(token)
     read_only = create_plus_token(user: user, organisation: organisation)
-    LalabasePlus::Permissions.grant_admin!(read_only)
+    Zeitenplus::Permissions.grant_admin!(read_only)
 
     expect(tool_names(plus_auth_headers(read_only).merge('Content-Type' => 'application/json')))
       .not_to include('upsert_status_option', 'merge_status_option')
   end
 
   it 'calls upsert_status_option through MCP+' do
-    LalabasePlus::Permissions.grant_admin!(token)
+    Zeitenplus::Permissions.grant_admin!(token)
 
     post '/api/plus/mcp',
          params: rpc('tools/call', { name: 'upsert_status_option',

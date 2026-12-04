@@ -13,7 +13,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: lalabase_test
+      POSTGRES_DB: zeitenplus_test
     ports:
       - "5433:5432"
     healthcheck:
@@ -37,7 +37,7 @@ services:
         condition: service_healthy
     environment:
       RAILS_ENV: test
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/lalabase_test
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/zeitenplus_test
       REDIS_URL: redis://redis:6379/0
       DISABLE_EMAIL_NOTIFICATIONS: "1"
       SELENIUM_REMOTE_URL: ""

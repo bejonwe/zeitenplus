@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails when a GHCR image can be pulled without credentials, i.e. when the
 # package is public. Zeiten+ images must stay private: a public build of
-# modified Lalabase would carry the Lalabase name and logo (upstream
+# a modified upstream image would carry upstream's name and logo (upstream
 # TRADEMARKS.md). A package that does not exist yet counts as private.
 #
 #   script/ghcr_private_check ghcr.io/bejonwe/zeitenplus [tag]

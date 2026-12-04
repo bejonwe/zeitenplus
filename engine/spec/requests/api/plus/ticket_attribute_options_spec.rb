@@ -11,7 +11,7 @@ RSpec.describe 'R3 status options API', type: :request do
   let(:headers) { plus_auth_headers(token) }
   let(:base) { "/api/plus/v1/projects/#{project.id}/ticket_attribute_definitions" }
 
-  before { LalabasePlus::Permissions.grant_admin!(token) }
+  before { Zeitenplus::Permissions.grant_admin!(token) }
 
   def post_option(payload = {}, definition_id: 'status', request_headers: headers, **fields)
     payload = fields if payload.empty?
@@ -170,7 +170,7 @@ RSpec.describe 'R3 status options API', type: :request do
                           role: create(:role, organisation: organisation), active: true)
     end
     plain_token = create_plus_token(user: plain_user, organisation: organisation, read_only: false)
-    LalabasePlus::Permissions.grant_admin!(plain_token)
+    Zeitenplus::Permissions.grant_admin!(plain_token)
 
     post_option({ value: 'waiting' }, request_headers: plus_auth_headers(plain_token))
 
@@ -183,7 +183,7 @@ RSpec.describe 'R3 status options API', type: :request do
     other_org = create(:organisation)
     other_user = create_plus_admin(organisation: other_org)
     other_token = create_plus_token(user: other_user, organisation: other_org, read_only: false)
-    LalabasePlus::Permissions.grant_admin!(other_token)
+    Zeitenplus::Permissions.grant_admin!(other_token)
 
     post_option({ value: 'waiting' }, request_headers: plus_auth_headers(other_token))
 

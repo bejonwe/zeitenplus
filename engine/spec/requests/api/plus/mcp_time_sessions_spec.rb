@@ -82,7 +82,7 @@ RSpec.describe 'MCP+ time sessions', type: :request do
     end
 
     it 'refuses a mutating call from a read-only token at the MCP seam' do
-      answer = Mcp::ToolCall.new(token: read_token, tool_class: LalabasePlus::Tools::UpdateTimeSession,
+      answer = Mcp::ToolCall.new(token: read_token, tool_class: Zeitenplus::Tools::UpdateTimeSession,
                                  args: { time_session_id: own.id, duration_minutes: 30 }).response
       result = JSON.parse(answer.to_h.to_json)
 

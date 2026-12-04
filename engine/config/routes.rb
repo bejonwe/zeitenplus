@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-LalabasePlus::Engine.routes.draw do
-  # `scope module:` puts the controllers under LalabasePlus::Api; the mount at
-  # /api/plus (LalabasePlus::Boot.mount) makes the public paths the plan names:
+Zeitenplus::Engine.routes.draw do
+  # `scope module:` puts the controllers under Zeitenplus::Api; the mount at
+  # /api/plus (Zeitenplus::Boot.mount) makes the public paths the plan names:
   # /api/plus/v1/... and /api/plus/mcp.
-  scope module: 'lalabase_plus/api' do
+  scope module: 'zeitenplus/api' do
     namespace :v1 do
       resource :me, only: :show, controller: 'me'
 
@@ -79,7 +79,7 @@ LalabasePlus::Engine.routes.draw do
   # routes on purpose: they inherit ::Organisations::BaseController, so the
   # normal login, active membership and tenant apply, and the caller's
   # TimeSessionPolicy decides what is visible. No personal access token.
-  scope module: 'lalabase_plus' do
+  scope module: 'zeitenplus' do
     get 'time_sessions/spans', to: 'time_sessions/spans#index', format: false
     get 'time_sessions/:id/span', to: 'time_sessions/spans#show', format: false
   end

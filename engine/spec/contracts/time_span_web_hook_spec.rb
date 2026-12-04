@@ -20,14 +20,14 @@ RSpec.describe 'plus time span web enhancement' do
   end
 
   def engine_source(path)
-    File.read(LalabasePlus::Engine.root.join(path))
+    File.read(Zeitenplus::Engine.root.join(path))
   end
 
   describe 'the Tier A controller hook' do
     let(:controller) { Organisations::TimeSessionsController }
 
     it 'is installed into the core controller after create and update' do
-      expect(controller).to include(LalabasePlus::TimeSessions::SpanHook)
+      expect(controller).to include(Zeitenplus::TimeSessions::SpanHook)
       expect(controller._process_action_callbacks.map(&:filter)).to include(:plus_save_span)
     end
 
@@ -74,10 +74,10 @@ RSpec.describe 'plus time span web enhancement' do
     end
 
     it 'labels the fields in both engine locales' do
-      expect(I18n.t('lalabase_plus.time_sessions.span.start_label', locale: :de)).to eq('Start')
-      expect(I18n.t('lalabase_plus.time_sessions.span.end_label', locale: :de)).to eq('Ende')
-      expect(I18n.t('lalabase_plus.time_sessions.span.start_label', locale: :en)).to eq('Start')
-      expect(I18n.t('lalabase_plus.time_sessions.span.end_label', locale: :en)).to eq('End')
+      expect(I18n.t('zeitenplus.time_sessions.span.start_label', locale: :de)).to eq('Start')
+      expect(I18n.t('zeitenplus.time_sessions.span.end_label', locale: :de)).to eq('Ende')
+      expect(I18n.t('zeitenplus.time_sessions.span.start_label', locale: :en)).to eq('Start')
+      expect(I18n.t('zeitenplus.time_sessions.span.end_label', locale: :en)).to eq('End')
       expect(module_source).to include('de: { start: "Start", end: "Ende" }')
       expect(module_source).to include('en: { start: "Start", end: "End" }')
     end
@@ -101,11 +101,11 @@ RSpec.describe 'plus time span web enhancement' do
 
   it 'uses the session-authenticated engine routes, not the token API' do
     Rails.application.reload_routes_unless_loaded
-    paths = LalabasePlus::Engine.routes.routes.map { |route| route.path.spec.to_s }
+    paths = Zeitenplus::Engine.routes.routes.map { |route| route.path.spec.to_s }
     expect(paths).to include('/time_sessions/spans')
     expect(paths).to include('/time_sessions/:id/span')
 
-    controller = LalabasePlus::TimeSessions::SpansController
+    controller = Zeitenplus::TimeSessions::SpansController
     expect(controller.superclass).to eq(Organisations::BaseController)
   end
 end

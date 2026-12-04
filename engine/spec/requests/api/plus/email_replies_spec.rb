@@ -13,7 +13,7 @@ RSpec.describe 'POST /api/plus/v1/tickets/:ticket_id/email_replies', type: :requ
       create(:ticket, project: project, organisation: organisation, creator: user, number: 7)
     end
   end
-  let(:webhook_url) { 'https://n8n.example.test/webhook/lalabase-reply' }
+  let(:webhook_url) { 'https://n8n.example.test/webhook/zeitenplus-reply' }
   let(:secret) { 's3cret' }
 
   before { grant_ticket_access(user: user, project: project) }
@@ -40,8 +40,8 @@ RSpec.describe 'POST /api/plus/v1/tickets/:ticket_id/email_replies', type: :requ
         create(:post, ticket: ticket, user: user, organisation: organisation)
       end
       ActsAsTenant.with_tenant(organisation) do
-        LalabasePlus::ExternalRef.create!(organisation: organisation, record: inbound_post,
-                                          kind: 'email_message_id', value: '<customer-1@example.test>')
+        Zeitenplus::ExternalRef.create!(organisation: organisation, record: inbound_post,
+                                        kind: 'email_message_id', value: '<customer-1@example.test>')
       end
 
       with_test_queue_adapter do
@@ -51,11 +51,11 @@ RSpec.describe 'POST /api/plus/v1/tickets/:ticket_id/email_replies', type: :requ
         expect(response).to have_http_status(:created)
         comment_id = json_body.dig('data', 'id')
         body = json_body.dig('data', 'body_text')
-        expect(body).to include(I18n.t('lalabase_plus.email_replies.sent_by_email', locale: :de))
+        expect(body).to include(I18n.t('zeitenplus.email_replies.sent_by_email', locale: :de))
         expect(body).to include('Re: your request')
         expect(body).to include('Thank you for your message.')
 
-        job = enqueued_jobs.find { |entry| entry[:job] == LalabasePlus::EmailWebhookJob }
+        job = enqueued_jobs.find { |entry| entry[:job] == Zeitenplus::EmailWebhookJob }
         expect(job).to be_present
         payload = job[:args].first
         expect(payload).to include(
@@ -72,14 +72,14 @@ RSpec.describe 'POST /api/plus/v1/tickets/:ticket_id/email_replies', type: :requ
     end
 
     it 'runs the job with the signed delivery' do
-      allow(LalabasePlus::Webhooks::SignedDelivery).to receive(:call)
+      allow(Zeitenplus::Webhooks::SignedDelivery).to receive(:call)
 
       with_test_queue_adapter do
         reply
-        perform_enqueued_jobs(only: LalabasePlus::EmailWebhookJob)
+        perform_enqueued_jobs(only: Zeitenplus::EmailWebhookJob)
       end
 
-      expect(LalabasePlus::Webhooks::SignedDelivery).to have_received(:call).with(
+      expect(Zeitenplus::Webhooks::SignedDelivery).to have_received(:call).with(
         url: webhook_url,
         payload: hash_including('event' => 'email_reply', 'ticket_id' => ticket.id),
         secret: secret

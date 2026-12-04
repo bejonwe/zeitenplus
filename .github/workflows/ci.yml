@@ -24,7 +24,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: lalabase_test
+          POSTGRES_DB: zeitenplus_test
         ports:
           - 5432:5432
         options: >-
@@ -40,7 +40,7 @@ jobs:
 
     env:
       RAILS_ENV: test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lalabase_test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zeitenplus_test
       REDIS_URL: redis://localhost:6379/0
       DISABLE_EMAIL_NOTIFICATIONS: '1'
       SELENIUM_REMOTE_URL: ''
@@ -79,7 +79,7 @@ jobs:
         working-directory: upstream
         run: |
           bin/rails db:schema:load
-          bin/rails lalabase_plus:db:migrate
+          bin/rails zeitenplus:db:migrate
           bin/rails tailwindcss:build
 
       - name: Engine specs
@@ -88,7 +88,7 @@ jobs:
 
       - name: RuboCop
         working-directory: upstream
-        run: bundle exec rubocop plus/engine config/initializers/lalabase_plus.rb lib/tasks/lalabase_plus.rake
+        run: bundle exec rubocop plus/engine config/initializers/zeitenplus.rb lib/tasks/zeitenplus.rake
 
       - name: Verify upstream schema stays untouched
         working-directory: upstream
@@ -108,7 +108,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: lalabase_test
+          POSTGRES_DB: zeitenplus_test
         ports:
           - 5432:5432
         options: >-
@@ -124,7 +124,7 @@ jobs:
 
     env:
       RAILS_ENV: test
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lalabase_test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zeitenplus_test
       REDIS_URL: redis://localhost:6379/0
       DISABLE_EMAIL_NOTIFICATIONS: '1'
       SELENIUM_REMOTE_URL: ''
@@ -163,7 +163,7 @@ jobs:
         working-directory: upstream
         run: |
           bin/rails db:schema:load
-          bin/rails lalabase_plus:db:migrate
+          bin/rails zeitenplus:db:migrate
           bin/rails tailwindcss:build
 
       - name: Upstream guard specs (shard ${{ matrix.shard }}/4)
@@ -189,7 +189,7 @@ jobs:
     # Pushes a PRIVATE image on every green main. New GHCR packages start private;
     # script/ghcr_private_check refuses to push to, and fails after pushing to, a
     # package that has become public (upstream TRADEMARKS.md: a public build of
-    # modified Lalabase must not carry its name and logo).
+    # a modified upstream image must not carry upstream's name and logo).
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -227,15 +227,15 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          build-args: LALABASE_TAG=${{ env.UPSTREAM_TAG }}
+          build-args: UPSTREAM_TAG=${{ env.UPSTREAM_TAG }}
           tags: |
             ${{ env.IMAGE_NAME }}:${{ env.UPSTREAM_TAG }}-${{ env.SHORT_SHA }}
             ${{ env.IMAGE_NAME }}:${{ env.UPSTREAM_TAG }}
             ${{ env.IMAGE_NAME }}:latest
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.title=Zeiten+ for Lalabase
-            org.opencontainers.image.description=Unofficial extension for Lalabase; not affiliated with or endorsed by the Lalabase project
+            org.opencontainers.image.title=Zeiten+
+            org.opencontainers.image.description=Unofficial Zeiten+ extension; not affiliated with or endorsed by upstream
             org.opencontainers.image.licenses=AGPL-3.0-only
             org.opencontainers.image.version=${{ env.UPSTREAM_TAG }}-${{ env.SHORT_SHA }}
             org.opencontainers.image.revision=${{ github.sha }}

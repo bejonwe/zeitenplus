@@ -1,14 +1,14 @@
 # syntax=docker/dockerfile:1
 # check=error=true
 
-ARG LALABASE_TAG=2026.12.1
-FROM ghcr.io/lalabase/lalabase:${LALABASE_TAG}
+ARG UPSTREAM_TAG=2026.12.1
+FROM ghcr.io/lalabase/lalabase:${UPSTREAM_TAG}
 
 USER root
 
 COPY --chown=1000:1000 engine/ /rails/plus/engine/
-COPY --chown=1000:1000 overlay/config/initializers/lalabase_plus.rb /rails/config/initializers/lalabase_plus.rb
-COPY --chown=1000:1000 overlay/lib/tasks/lalabase_plus.rake /rails/lib/tasks/lalabase_plus.rake
+COPY --chown=1000:1000 overlay/config/initializers/zeitenplus.rb /rails/config/initializers/zeitenplus.rb
+COPY --chown=1000:1000 overlay/lib/tasks/zeitenplus.rake /rails/lib/tasks/zeitenplus.rake
 
 # Recompile assets so the engine's Stimulus modules (controllers/plus/*) are
 # included in the Sprockets manifest and importmap digest map.

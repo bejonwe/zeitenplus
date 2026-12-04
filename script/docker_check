@@ -18,9 +18,9 @@ PROJECT_NAME="zeitenplus-check-$$"
 
 # Deployments build the Dockerfile without build args, so its default base tag
 # must match UPSTREAM_VERSION.
-DOCKERFILE_TAG="$(sed -nE 's/^ARG LALABASE_TAG=(.*)$/\1/p' "${ROOT}/Dockerfile")"
+DOCKERFILE_TAG="$(sed -nE 's/^ARG UPSTREAM_TAG=(.*)$/\1/p' "${ROOT}/Dockerfile")"
 if [ "${DOCKERFILE_TAG}" != "${TAG}" ]; then
-  echo "Dockerfile ARG LALABASE_TAG=${DOCKERFILE_TAG} does not match UPSTREAM_VERSION=${TAG}" >&2
+  echo "Dockerfile ARG UPSTREAM_TAG=${DOCKERFILE_TAG} does not match UPSTREAM_VERSION=${TAG}" >&2
   exit 1
 fi
 
@@ -43,7 +43,7 @@ trap finish EXIT
 
 if [ "${NO_BUILD}" != "true" ]; then
   echo "Building ${IMAGE} from UPSTREAM_VERSION=${TAG}..."
-  docker build --build-arg "LALABASE_TAG=${TAG}" --tag "${IMAGE}" "${ROOT}"
+  docker build --build-arg "UPSTREAM_TAG=${TAG}" --tag "${IMAGE}" "${ROOT}"
 fi
 
 PG_PASS="$(openssl rand -hex 24)"
@@ -57,11 +57,11 @@ services:
   db:
     image: pgvector/pgvector:pg17
     environment:
-      POSTGRES_DB: lalabase
-      POSTGRES_USER: lalabase
+      POSTGRES_DB: zeitenplus
+      POSTGRES_USER: zeitenplus
       POSTGRES_PASSWORD: ${PG_PASS}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lalabase -d lalabase"]
+      test: ["CMD-SHELL", "pg_isready -U zeitenplus -d zeitenplus"]
       interval: 3s
       timeout: 5s
       retries: 20
@@ -74,15 +74,15 @@ services:
     ports:
       - "127.0.0.1::3000"
     environment:
-      LALABASE_HOST: lalabase-ci.test:3000
+      LALABASE_HOST: zeitenplus-ci.test:3000
       LALABASE_FORCE_SSL: "false"
       SECRET_KEY_BASE: ${SKB}
       ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: ${ENC_PRIMARY}
       ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: ${ENC_DET}
       ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: ${ENC_SALT}
       RAILS_ENV: production
-      DATABASE_URL: postgresql://db:5432/lalabase
-      DATABASE_USERNAME: lalabase
+      DATABASE_URL: postgresql://db:5432/zeitenplus
+      DATABASE_USERNAME: zeitenplus
       DATABASE_PASSWORD: ${PG_PASS}
       REDIS_URL: redis://redis:6379/0
       RAILS_MAX_THREADS: "3"
@@ -105,20 +105,20 @@ docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" up -d --pull mis
 WEB_ADDR="$(docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" port web 3000)"
 echo "Checking HTTP endpoints on ${WEB_ADDR}..."
 curl -fsS -o /dev/null "http://${WEB_ADDR}/up"
-curl -fsS -o /dev/null -H "Host: lalabase-ci.test:3000" "http://${WEB_ADDR}/users/sign_in"
+curl -fsS -o /dev/null -H "Host: zeitenplus-ci.test:3000" "http://${WEB_ADDR}/users/sign_in"
 
 foreign_code="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: evil.example" "http://${WEB_ADDR}/users/sign_in")"
 test "${foreign_code}" = "403" || { echo "Expected 403 for foreign host, got ${foreign_code}" >&2; exit 1; }
 
-me_code="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: lalabase-ci.test:3000" "http://${WEB_ADDR}/api/plus/v1/me")"
+me_code="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: zeitenplus-ci.test:3000" "http://${WEB_ADDR}/api/plus/v1/me")"
 test "${me_code}" = "401" || { echo "Expected 401 for unauthenticated /api/plus/v1/me, got ${me_code}" >&2; exit 1; }
 
 echo "Checking explicit idempotent migration task and plus_* tables..."
-docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T web ./bin/rails lalabase_plus:db:migrate
+docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T web ./bin/rails zeitenplus:db:migrate
 
 for table in plus_token_permissions plus_external_refs plus_email_routing_rules plus_time_session_spans; do
   found="$(docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T db \
-    psql -U lalabase -d lalabase -tAc \
+    psql -U zeitenplus -d zeitenplus -tAc \
     "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '${table}'")"
   test "${found}" = "1" || { echo "Missing table ${table}" >&2; exit 1; }
 done

@@ -19,7 +19,7 @@ RSpec.describe 'GET /api/plus/v1/me', type: :request do
     get '/api/plus/v1/me', headers: headers
 
     expect(response).to have_http_status(:ok)
-    expect(json_body.dig('data', 'plus_version')).to eq(LalabasePlus::VERSION)
+    expect(json_body.dig('data', 'plus_version')).to eq(Zeitenplus::VERSION)
     expect(json_body.dig('data', 'admin_writes')).to be(false)
   end
 
