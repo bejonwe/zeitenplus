@@ -1,4 +1,4 @@
-# Test image for lalabaseplus: Ruby 4.0.10 with upstream's gems from ./upstream,
+# Test image for zeitenplus: Ruby 4.0.10 with upstream's gems from ./upstream,
 # PostgreSQL client tools, libvips, ImageMagick and Chromium for system specs.
 #
 #   script/upstream

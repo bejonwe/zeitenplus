@@ -1,11 +1,11 @@
-# Test stack for lalabaseplus. Run `script/upstream` first so ./upstream exists.
+# Test stack for zeitenplus. Run `script/upstream` first so ./upstream exists.
 #
 #   script/upstream
 #   docker compose -f dev/docker-compose.test.yml build
 #   docker compose -f dev/docker-compose.test.yml up -d db redis
 #   docker compose -f dev/docker-compose.test.yml run --rm test bin/rails db:prepare
 #   docker compose -f dev/docker-compose.test.yml run --rm test bundle exec rspec plus/engine/spec
-name: lalabaseplus-test
+name: zeitenplus-test
 
 services:
   db:
@@ -31,7 +31,7 @@ services:
     build:
       context: ..
       dockerfile: dev/test-image/Dockerfile
-    image: lalabaseplus-test:local
+    image: zeitenplus-test:local
     depends_on:
       db:
         condition: service_healthy
