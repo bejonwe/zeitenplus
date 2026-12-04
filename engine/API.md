@@ -12,7 +12,8 @@ the core API; every write is idempotent (`Idempotency-Key` on REST, `idempotency
 | POST | `/tickets/:id/tags` | Add/remove tag names on one ticket (`R4`). |
 | GET | `/tickets/:id/move_preflight?target_project_id=` | The move's impact (`R5`). |
 | POST | `/tickets/:id/move` | Move a ticket to another project (`R5`). |
-| POST | `/projects/:project_id/tickets` | Create a ticket with assignees, status, tags and external refs (`R7`). |
+| GET | `/tickets/:id/subtasks` | List direct sub-tasks, progress counts, and ancestor trail (paginated). |
+| POST | `/projects/:project_id/tickets` | Create a ticket with `parent_id` (sub-tasks), assignees, status, tags and external refs (`R7`). |
 | GET | `/time_sessions` | List time entries with date, project, ticket, tag, creator and billed filters (`R6`). |
 | GET | `/time_sessions/:id` | One time entry (`R6`). |
 | PATCH | `/time_sessions/:id` | Update a time entry, incl. start/end and tags (`R6`, `R1`). |
@@ -56,8 +57,9 @@ Every core MCP tool, in its pinned order, followed by:
 | `merge_tags` | admin write | Merge two tags. |
 | `delete_tag` | admin write | Delete a tag; needs `confirm: true`. |
 | `reply_by_email` | write | Comment marked "sent by email" + signed webhook. |
-| `create_ticket_plus` | write | Create a ticket with assignees, status, tags and external refs. |
+| `create_ticket_plus` | write | Create a ticket with `parent_id` (sub-tasks), assignees, status, tags and external refs. |
 | `create_time_session_plus` | write | Book time with start/end and tags. |
+| `list_subtasks` | read | List direct sub-tasks, progress counts, and ancestor trail for a ticket (`ticket_id` or `number`). |
 
 A read-only token sees no mutating tool; a token without the R9 grant sees no admin tool.
 

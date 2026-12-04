@@ -27,7 +27,8 @@ module Zeitenplus
         Zeitenplus::Tools::DeleteTag,
         Zeitenplus::Tools::ReplyByEmail,
         Zeitenplus::Tools::CreateTicketPlus,
-        Zeitenplus::Tools::CreateTimeSessionPlus
+        Zeitenplus::Tools::CreateTimeSessionPlus,
+        Zeitenplus::Tools::ListSubtasks
       ].freeze
     end
   end

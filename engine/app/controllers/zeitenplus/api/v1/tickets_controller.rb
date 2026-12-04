@@ -3,17 +3,18 @@
 module Zeitenplus
   module Api
     module V1
-      # The plus ticket writes that do not fit a single ticket field:
+      # The plus ticket endpoints that extend the core ticket surface:
       #
       #   POST /api/plus/v1/projects/:project_id/tickets  (R7 create with extras)
+      #   GET  /api/plus/v1/tickets/:id/subtasks          (direct sub-tasks & progress)
       #   GET  /api/plus/v1/tickets/:id/move_preflight    (R5 move impact)
       #   POST /api/plus/v1/tickets/:id/move              (R5 move)
       #
       # Both share one rule object with MCP+: CreateWithExtras for the create,
-      # MoveRequest for the move. The move uses the source lookup of the core API
-      # (Api::V1::ReadableTicket) and the web move's policy checks
-      # (TicketPolicy#move?, then ProjectPolicy#area_access?(:tickets, :write) on
-      # the target); a target the token does not reach, one of another
+      # SubtasksListing for sub-tasks, MoveRequest for the move. The move uses the
+      # source lookup of the core API (Api::V1::ReadableTicket) and the web move's
+      # policy checks (TicketPolicy#move?, then ProjectPolicy#area_access?(:tickets, :write)
+      # on the target); a target the token does not reach, one of another
       # organisation, one the caller may not write and one that does not exist all
       # answer 404.
       class TicketsController < BaseController
@@ -25,6 +26,9 @@ module Zeitenplus
         # a failure the rule does not name is an unexpected actor error and keeps
         # the core's 500.
         FAILURE_STATUS = { conflict: :conflict, internal_error: :internal_server_error }.freeze
+        REFUSAL_FAILURES = %i[
+          status_not_allowed assignee_not_allowed tag_invalid external_ref_invalid parent_not_found
+        ].freeze
 
         # POST /api/plus/v1/projects/:project_id/tickets
         def create
@@ -35,12 +39,23 @@ module Zeitenplus
             authorize project.tickets.build, :create?
 
             outcome = Zeitenplus::Tickets::CreateWithExtras.call(
-              project: project, actor: current_user, params: create_params
+              project: project, actor: current_user, params: create_params, token: current_token
             )
             next render_outcome(outcome) unless outcome.success?
 
             payload = Zeitenplus::Tickets::CreateWithExtras.payload(outcome.ticket, current_user: current_user)
             render json: { data: payload }, status: :created
+          end
+        end
+
+        # GET /api/plus/v1/tickets/:id/subtasks
+        def subtasks
+          with_readable_ticket(params[:id]) do |ticket, _project|
+            result = Zeitenplus::Tickets::SubtasksListing.call(
+              ticket: ticket, current_user: current_user, token: current_token,
+              page: params[:page], per_page: params[:per_page]
+            )
+            render json: Zeitenplus::Tickets::SubtasksListing.payload(result, current_user: current_user)
           end
         end
 
@@ -91,21 +106,35 @@ module Zeitenplus
           project
         end
 
-        # The core create whitelist plus the three extras. custom_attributes stays
-        # an open hash because it carries the project's own fields.
+        # The core create whitelist plus the extras. custom_attributes stays an
+        # open hash because it carries the project's own fields; parent_id is
+        # preserved raw when present so non-scalar values are refused cleanly
+        # instead of being silently dropped by strong parameters.
         def create_params
-          @create_params ||= params.require(:ticket).permit(
-            :title, :summary, :ticket_type, :description, :parent_id, :status,
-            assignee_ids: [], tags: [], custom_attributes: {}, external_refs: %i[kind value]
-          ).to_h.symbolize_keys
+          @create_params ||= begin
+            input = params.require(:ticket)
+            raise ActionController::ParameterMissing, :ticket unless input.is_a?(ActionController::Parameters)
+
+            permitted = input.permit(
+              :title, :summary, :ticket_type, :description, :parent_id, :status,
+              assignee_ids: [], tags: [], custom_attributes: {}, external_refs: %i[kind value]
+            ).to_h.symbolize_keys
+            permitted[:parent_id] = input[:parent_id] if input.key?(:parent_id)
+            permitted
+          end
         end
 
-        # A refusal of the extras answers its own code (status_not_allowed,
-        # assignee_not_allowed, tag_invalid) as a 422, like the ticket change
-        # endpoint answers its refusals. A core create failure keeps the actor's
-        # code and messages, as the core create does.
+        # A refusal of the extras answers its own code as a 422, like the ticket
+        # change endpoint answers its refusals. A malformed parent_id is
+        # invalid_input; a core create failure keeps the actor's code and
+        # messages, as the core create does.
         def render_outcome(outcome)
-          return render_refusal(outcome) if %i[status_not_allowed assignee_not_allowed tag_invalid external_ref_invalid].include?(outcome.failure)
+          if outcome.failure == :parent_invalid
+            return render_error(error: 'invalid_input', code: 'invalid_input',
+                                message: outcome.messages.first, errors: outcome.messages,
+                                status: :unprocessable_content)
+          end
+          return render_refusal(outcome) if REFUSAL_FAILURES.include?(outcome.failure)
 
           result = outcome.actor_result
           render_error(error: result&.code || 'validation_failed', errors: outcome.messages,

@@ -3,17 +3,23 @@
 module Zeitenplus
   module Tickets
     # The one rule of a ticket created through plus REST and MCP+ with extras
-    # (R7): the core create fields plus assignees, the initial status and tags.
+    # (R7): the core create fields plus parent_id, assignees, the initial status
+    # and tags.
     #
     # The ticket itself is written by Actors::SaveTicket, the core seam the web
     # form and POST /api/v1/projects/:id/tickets use, with the core's own params:
     # the status travels in custom_attributes as the web create does, the
-    # assignees through SaveTicket's own assignment sync. Tags are written by
+    # assignees through SaveTicket's own assignment sync, and parent_id directly
+    # to SaveTicket after UUID and reach validation. Tags are written by
     # TagChange (the rule of POST /api/plus/v1/tickets/:id/tags) inside the SAME
     # transaction. Any refusal or failure rolls the whole transaction back, so
     # nothing of a refused create stays behind.
     #
     # Validation is the core's, never a copy:
+    #   * parent_id: Lalabase::Uuid checks the UUID format and
+    #     Tickets::ReadableForToken ensures the parent lives in this project
+    #     inside the caller's read rights and token reach (refusing foreign,
+    #     unreachable, and missing parents identically with no existence leak),
     #   * status: Tickets::Change parses the text, then the bulk catalogue's
     #     SetSelect validator checks the project's allowed options,
     #   * assignees: Tickets::Change parses the list (UUIDs or "me", at most 50)
@@ -22,8 +28,9 @@ module Zeitenplus
     #
     # Entry point: call
     class CreateWithExtras
-      # What a call came to. `failure` is one of :status_not_allowed,
-      # :assignee_not_allowed, :tag_invalid or :create_failed (the core actor's
+      # What a call came to. `failure` is one of :parent_invalid,
+      # :parent_not_found, :status_not_allowed, :assignee_not_allowed,
+      # :tag_invalid, :external_ref_invalid or :create_failed (the core actor's
       # own refusal, kept in `actor_result`). The surfaces word it themselves.
       Outcome = Struct.new(:ticket, :failure, :messages, :actor_result, :deduplicated, keyword_init: true) do
         def success?
@@ -37,13 +44,13 @@ module Zeitenplus
         end
       end
 
-      def self.call(project:, actor:, params:)
-        new(project: project, actor: actor, params: params).call
+      def self.call(project:, actor:, params:, token: nil)
+        new(project: project, actor: actor, params: params, token: token).call
       end
 
-      # id, number, title, status, assignees and tags: the summary both surfaces
-      # answer with. Assignee names come from the core serializer, so the order
-      # and shape are the ticket views'.
+      # id, number, title, status, parent_id, assignees and tags: the summary
+      # both surfaces answer with. Assignee names come from the core serializer,
+      # so the order and shape are the ticket views'.
       def self.payload(ticket, current_user:)
         summary = ::Tickets::Serializer.new(current_user: current_user).summary(ticket)
         {
@@ -51,15 +58,17 @@ module Zeitenplus
           number: summary[:number],
           title: summary[:title],
           status: summary[:status],
+          parent_id: summary[:parent_id],
           assignees: summary[:assignees],
           tags: ticket.tag_list.sort
         }
       end
 
-      def initialize(project:, actor:, params:)
+      def initialize(project:, actor:, params:, token: nil)
         @project = project
         @actor = actor
         @params = (params || {}).to_h.symbolize_keys
+        @token = token
         @failure = nil
         @messages = []
         @external_refs = normalized_refs
@@ -68,6 +77,9 @@ module Zeitenplus
       def call
         existing = deduplicated_ticket
         return Outcome.new(ticket: existing, deduplicated: true) if existing
+
+        parent_id = validated_parent_id
+        return refused if @failure
 
         custom_attributes = custom_attribute_input
         status = validated_status(status_input(custom_attributes))
@@ -84,10 +96,46 @@ module Zeitenplus
 
         custom_attributes['status'] = status if status
 
-        create(custom_attributes, assignees)
+        create(custom_attributes, assignees, parent_id)
       end
 
       private
+
+      # nil when absent/blank (top-level ticket), else the canonical dashed UUID
+      # of a readable parent ticket in the same project. Missing, unreadable,
+      # out-of-reach, foreign-project, and foreign-org parents all refuse with
+      # :parent_not_found so existence never leaks across projects or tenants.
+      def validated_parent_id
+        raw = @params[:parent_id]
+        return nil if raw.nil?
+
+        unless raw.is_a?(String)
+          refuse(:parent_invalid, [message_for(:parent_invalid)])
+          return nil
+        end
+
+        stripped = raw.strip
+        return nil if stripped.empty?
+
+        unless ::Lalabase::Uuid.valid?(stripped)
+          refuse(:parent_invalid, [message_for(:parent_invalid)])
+          return nil
+        end
+
+        normalized = ::Lalabase::Uuid.dashed(stripped)
+        readable = ActsAsTenant.with_tenant(@project.organisation) do
+          ::Tickets::ReadableForToken.call(
+            user: @actor,
+            organisation: @project.organisation,
+            relation: @project.tickets.where(id: normalized),
+            token: @token
+          ).exists?
+        end
+        return normalized if readable
+
+        refuse(:parent_not_found, [message_for(:parent_not_found)])
+        nil
+      end
 
       # The explicit `status` wins over one inside custom_attributes (the core
       # create's own field), so a client cannot send two different values.
@@ -186,12 +234,12 @@ module Zeitenplus
         (value || {}).to_h.stringify_keys
       end
 
-      def create(custom_attributes, assignees)
+      def create(custom_attributes, assignees, parent_id)
         result = nil
         Current.set(user: @actor) do
           ActiveRecord::Base.transaction do
             result = ::Actors::SaveTicket.call(project: @project,
-                                               params: save_params(custom_attributes, assignees),
+                                               params: save_params(custom_attributes, assignees, parent_id),
                                                current_user: @actor)
             raise ActiveRecord::Rollback unless result.success?
 
@@ -209,7 +257,7 @@ module Zeitenplus
         Outcome.new(failure: :external_ref_invalid, messages: [I18n.t("zeitenplus.errors.#{e.code}")])
       end
 
-      def save_params(custom_attributes, assignees)
+      def save_params(custom_attributes, assignees, parent_id)
         params = {
           title: @params[:title],
           summary: @params[:summary],
@@ -217,7 +265,7 @@ module Zeitenplus
           custom_attributes: custom_attributes
         }
         params[:content] = @params[:description] if @params[:description].present?
-        params[:parent_id] = @params[:parent_id] if @params[:parent_id].present?
+        params[:parent_id] = parent_id if parent_id.present?
         params[:assignee_ids] = assignees if assignees.any?
         params
       end
