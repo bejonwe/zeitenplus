@@ -6,7 +6,7 @@ require_relative '../engine_helper'
 # typing both fills the duration, an edit prefills them and moves the span, and
 # the time list prints the range beside the duration.
 #
-# The last example simulates `LALABASE_PLUS=0` without booting twice: it removes
+# The last example simulates `ZEITENPLUS=0` without booting twice: it removes
 # the enhancement's fields from the rendered core form and saves with the core
 # fields only. That is exactly the page the core renders when the engine is off.
 RSpec.describe 'Start and end in the web time form', type: :system do
@@ -90,7 +90,7 @@ RSpec.describe 'Start and end in the web time form', type: :system do
     session = session_for(description)
     expect(session).to be_present
 
-    span = LalabasePlus::TimeSessionSpan.find_by(time_session_id: session.id)
+    span = Zeitenplus::TimeSessionSpan.find_by(time_session_id: session.id)
     expect(span).to be_present
     expect(span.start_time.strftime('%H:%M')).to eq('14:00')
     expect(span.end_time.strftime('%H:%M')).to eq('15:30')
@@ -123,7 +123,7 @@ RSpec.describe 'Start and end in the web time form', type: :system do
     expect(span.reload.end_time.strftime('%H:%M')).to eq('16:15')
   end
 
-  it 'saves with the core form alone when the enhancement is not there (LALABASE_PLUS=0)' do
+  it 'saves with the core form alone when the enhancement is not there (ZEITENPLUS=0)' do
     description = 'Kern-Formular-Spec'
 
     open_capture_modal
@@ -141,6 +141,6 @@ RSpec.describe 'Start and end in the web time form', type: :system do
     session = session_for(description)
     expect(session).to be_present
     expect(session.duration).to eq(45)
-    expect(LalabasePlus::TimeSessionSpan.find_by(time_session_id: session.id)).to be_nil
+    expect(Zeitenplus::TimeSessionSpan.find_by(time_session_id: session.id)).to be_nil
   end
 end

@@ -60,10 +60,10 @@ RSpec.describe 'MCP+ tag tools', type: :request do
       expect(tool_names).to include('list_tags')
       expect(tool_names & %w[rename_tag merge_tags delete_tag]).to be_empty
 
-      LalabasePlus::Permissions.grant_admin!(write_token)
+      Zeitenplus::Permissions.grant_admin!(write_token)
       expect(tool_names).to include('list_tags', 'rename_tag', 'merge_tags', 'delete_tag')
 
-      LalabasePlus::Permissions.revoke_admin!(write_token)
+      Zeitenplus::Permissions.revoke_admin!(write_token)
       expect(tool_names & %w[rename_tag merge_tags delete_tag]).to be_empty
     end
 
@@ -104,7 +104,7 @@ RSpec.describe 'MCP+ tag tools', type: :request do
     it 'refuses a direct call without the R9 grant in the tool body too' do
       context = ::Lalabase::Tools::Context.new(actor: user, reach: write_token.reach, token: write_token)
 
-      result = LalabasePlus::Tools::RenameTag.execute(
+      result = Zeitenplus::Tools::RenameTag.execute(
         args: { organisation_id: organisation.id, tag_id: tag.id, name: 'neu' }, context: context
       )
 
@@ -114,7 +114,7 @@ RSpec.describe 'MCP+ tag tools', type: :request do
     end
 
     context 'with the R9 grant' do
-      before { LalabasePlus::Permissions.grant_admin!(write_token) }
+      before { Zeitenplus::Permissions.grant_admin!(write_token) }
 
       it 'renames a tag' do
         result = call_tool('rename_tag',

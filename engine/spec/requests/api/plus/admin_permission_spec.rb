@@ -17,21 +17,21 @@ RSpec.describe 'R9 organisation admin writes', type: :request do
     pat
   end
 
-  describe LalabasePlus::Permissions do
+  describe Zeitenplus::Permissions do
     it 'is false without a token' do
       expect(described_class.admin_writes?(nil)).to be(false)
     end
 
     it 'is false for a read-only token even with a grant row' do
       read_only = create_plus_token(user: user, organisation: organisation)
-      LalabasePlus::TokenPermission.create!(personal_access_token: read_only, admin_writes: true)
+      Zeitenplus::TokenPermission.create!(personal_access_token: read_only, admin_writes: true)
 
       expect(described_class.admin_writes?(read_only)).to be(false)
     end
 
     it 'is false for a device token' do
       device = create_device_token(user: user)
-      permission = LalabasePlus::TokenPermission.new(personal_access_token: device, admin_writes: true)
+      permission = Zeitenplus::TokenPermission.new(personal_access_token: device, admin_writes: true)
 
       expect(permission).not_to be_valid
       expect(described_class.admin_writes?(device)).to be(false)
@@ -52,7 +52,7 @@ RSpec.describe 'R9 organisation admin writes', type: :request do
     get '/api/plus/v1/me', headers: headers
     expect(json_body.dig('data', 'admin_writes')).to be(false)
 
-    LalabasePlus::Permissions.grant_admin!(write_token)
+    Zeitenplus::Permissions.grant_admin!(write_token)
 
     get '/api/plus/v1/me', headers: headers
     expect(json_body.dig('data', 'admin_writes')).to be(true)
@@ -61,12 +61,12 @@ RSpec.describe 'R9 organisation admin writes', type: :request do
   it 'refuses an app session token a grant' do
     device = create_device_token(user: user)
 
-    expect { LalabasePlus::Permissions.grant_admin!(device) }.to raise_error(ArgumentError)
+    expect { Zeitenplus::Permissions.grant_admin!(device) }.to raise_error(ArgumentError)
   end
 
   describe 'MCP+ tool list' do
     let(:admin_tool) do
-      Class.new(LalabasePlus::Tools::Base) do
+      Class.new(Zeitenplus::Tools::Base) do
         def self.tool_name = 'plus_spec_admin_tool'
         def self.description = 'An admin tool that exists only in this spec.'
         def self.input_schema = { type: 'object', properties: {} }
@@ -83,15 +83,15 @@ RSpec.describe 'R9 organisation admin writes', type: :request do
       json_body.dig('result', 'tools').map { |tool| tool['name'] }
     end
 
-    before { stub_const('LalabasePlus::Tools::Registry::MCP', [admin_tool]) }
+    before { stub_const('Zeitenplus::Tools::Registry::MCP', [admin_tool]) }
 
     it 'is not listed without the grant, listed with it, gone again after the revoke' do
       expect(listed_names(write_token)).not_to include('plus_spec_admin_tool')
 
-      LalabasePlus::Permissions.grant_admin!(write_token)
+      Zeitenplus::Permissions.grant_admin!(write_token)
       expect(listed_names(write_token)).to include('plus_spec_admin_tool')
 
-      LalabasePlus::Permissions.revoke_admin!(write_token)
+      Zeitenplus::Permissions.revoke_admin!(write_token)
       expect(listed_names(write_token)).not_to include('plus_spec_admin_tool')
     end
   end

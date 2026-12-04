@@ -19,18 +19,24 @@ else
   git -C "${UPSTREAM_DIR}" checkout --force --detach "refs/tags/${TAG}"
 fi
 
+for link in "${UPSTREAM_DIR}/config/initializers"/* "${UPSTREAM_DIR}/lib/tasks"/*; do
+  if [ -L "${link}" ] && [ ! -e "${link}" ]; then
+    rm -f "${link}"
+  fi
+done
+
 mkdir -p "${UPSTREAM_DIR}/plus"
 ln -sfn ../../engine "${UPSTREAM_DIR}/plus/engine"
-ln -sfn ../../../overlay/config/initializers/lalabase_plus.rb "${UPSTREAM_DIR}/config/initializers/lalabase_plus.rb"
-ln -sfn ../../../overlay/lib/tasks/lalabase_plus.rake "${UPSTREAM_DIR}/lib/tasks/lalabase_plus.rake"
+ln -sfn ../../../overlay/config/initializers/zeitenplus.rb "${UPSTREAM_DIR}/config/initializers/zeitenplus.rb"
+ln -sfn ../../../overlay/lib/tasks/zeitenplus.rake "${UPSTREAM_DIR}/lib/tasks/zeitenplus.rake"
 
 EXCLUDE_FILE="${UPSTREAM_DIR}/.git/info/exclude"
 mkdir -p "$(dirname "${EXCLUDE_FILE}")"
 touch "${EXCLUDE_FILE}"
 for pattern in \
   "plus/" \
-  "config/initializers/lalabase_plus.rb" \
-  "lib/tasks/lalabase_plus.rake"; do
+  "config/initializers/zeitenplus.rb" \
+  "lib/tasks/zeitenplus.rake"; do
   grep -qxF "${pattern}" "${EXCLUDE_FILE}" || echo "${pattern}" >> "${EXCLUDE_FILE}"
 done
 

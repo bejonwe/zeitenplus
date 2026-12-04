@@ -8,7 +8,7 @@ RSpec.describe 'R2 project writes through /api/plus/v1', type: :request do
   let(:write_token) { create_plus_token(user: user, organisation: organisation, read_only: false) }
   let(:headers) { plus_auth_headers(write_token) }
 
-  before { LalabasePlus::Permissions.grant_admin!(write_token) }
+  before { Zeitenplus::Permissions.grant_admin!(write_token) }
 
   def project_path(org = organisation)
     "/api/plus/v1/organisations/#{org.id}/projects"
@@ -111,7 +111,7 @@ RSpec.describe 'R2 project writes through /api/plus/v1', type: :request do
       expect(json_body['error']).to eq('name_taken')
       expect(json_body['code']).to eq('refused')
       expect(json_body['reason']).to eq('name_taken')
-      expect(json_body['errors']).to eq([I18n.t('lalabase_plus.projects.name_taken')])
+      expect(json_body['errors']).to eq([I18n.t('zeitenplus.projects.name_taken')])
     end
 
     it 'refuses a blank name as name_invalid' do
@@ -120,7 +120,7 @@ RSpec.describe 'R2 project writes through /api/plus/v1', type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(json_body['error']).to eq('name_invalid')
       expect(json_body['reason']).to eq('name_invalid')
-      expect(json_body['errors']).to eq([I18n.t('lalabase_plus.projects.name_invalid')])
+      expect(json_body['errors']).to eq([I18n.t('zeitenplus.projects.name_invalid')])
     end
 
     it 'replays an idempotent create instead of writing twice' do
@@ -150,7 +150,7 @@ RSpec.describe 'R2 project writes through /api/plus/v1', type: :request do
 
       scoped_project = project_in(organisation)
       scoped = create_plus_project_token(user: user, organisation: organisation, projects: [scoped_project])
-      LalabasePlus::Permissions.grant_admin!(scoped)
+      Zeitenplus::Permissions.grant_admin!(scoped)
       expect { create_project(token: scoped, name: 'Scoped') }
         .not_to(change { ActsAsTenant.with_tenant(organisation) { Project.count } })
       expect(response).to have_http_status(:forbidden)
@@ -163,7 +163,7 @@ RSpec.describe 'R2 project writes through /api/plus/v1', type: :request do
 
       plain_member = create_plus_actor(organisation: organisation)
       plain_token = create_plus_token(user: plain_member, organisation: organisation, read_only: false)
-      LalabasePlus::Permissions.grant_admin!(plain_token)
+      Zeitenplus::Permissions.grant_admin!(plain_token)
       expect { create_project(token: plain_token, name: 'No policy') }
         .not_to(change { ActsAsTenant.with_tenant(organisation) { Project.count } })
       expect(response).to have_http_status(:forbidden)

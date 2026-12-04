@@ -143,7 +143,7 @@ RSpec.describe 'POST /api/plus/v1/projects/:project_id/tickets', type: :request 
       expect(response).to have_http_status(:created)
       in_org do
         ticket = Ticket.find(json_body.dig('data', 'id'))
-        ref = LalabasePlus::ExternalRef.find_by(kind: 'email_message_id', value: '<abc@example.org>')
+        ref = Zeitenplus::ExternalRef.find_by(kind: 'email_message_id', value: '<abc@example.org>')
         expect(ref.record).to eq(ticket)
       end
     end

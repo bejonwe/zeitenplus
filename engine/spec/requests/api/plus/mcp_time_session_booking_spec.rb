@@ -3,7 +3,7 @@
 require_relative '../../../engine_helper'
 
 # S5 + S7.2 over MCP+: create_time_session_plus and the extended
-# update_time_session. They share LalabasePlus::TimeSessions::Booking with REST,
+# update_time_session. They share Zeitenplus::TimeSessions::Booking with REST,
 # so these specs pin the tool surface and the parity of the answer.
 RSpec.describe 'MCP+ time session booking', type: :request do
   let(:organisation) { create(:organisation) }
@@ -60,7 +60,7 @@ RSpec.describe 'MCP+ time session booking', type: :request do
     end
 
     it 'refuses a create from a read-only token at the MCP seam' do
-      answer = Mcp::ToolCall.new(token: read_token, tool_class: LalabasePlus::Tools::CreateTimeSessionPlus,
+      answer = Mcp::ToolCall.new(token: read_token, tool_class: Zeitenplus::Tools::CreateTimeSessionPlus,
                                  args: { ticket_id: ticket.id, duration_minutes: 60 }).response
       result = JSON.parse(answer.to_h.to_json)
 
@@ -114,8 +114,8 @@ RSpec.describe 'MCP+ time session booking', type: :request do
     it 'warns about an overlapping entry and still books' do
       existing = build_entry(duration: 60)
       ActsAsTenant.with_tenant(organisation) do
-        LalabasePlus::TimeSessionSpan.create!(time_session_id: existing.id,
-                                              start_time: '14:00', end_time: '15:00')
+        Zeitenplus::TimeSessionSpan.create!(time_session_id: existing.id,
+                                            start_time: '14:00', end_time: '15:00')
       end
 
       result = call_tool('create_time_session_plus',

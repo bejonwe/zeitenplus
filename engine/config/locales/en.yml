@@ -1,5 +1,5 @@
 en:
-  lalabase_plus:
+  zeitenplus:
     errors:
       forbidden: "Not allowed."
       not_found: "Not found."
@@ -69,7 +69,7 @@ en:
       conflict: "The ticket could not be moved because of a number conflict. Please try again."
       failed: "The ticket could not be moved."
   # The engine's own activity keys. The core files carry the rest; these two are
-  # the audit row of LalabasePlus::Actors::DestroyTag.
+  # the audit row of Zeitenplus::Actors::DestroyTag.
   activities:
     messages:
       tag:
@@ -83,7 +83,7 @@ en:
   activerecord:
     errors:
       models:
-        lalabase_plus/time_session_span:
+        zeitenplus/time_session_span:
           attributes:
             end_time:
               must_be_after_start_time: "must be after the start time"

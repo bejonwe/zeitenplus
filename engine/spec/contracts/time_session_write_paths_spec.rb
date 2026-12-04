@@ -28,7 +28,7 @@ RSpec.describe 'core time session write paths' do
   end
 
   it 'has the sidecar table, primary key, columns and cascading foreign key' do
-    span = LalabasePlus::TimeSessionSpan
+    span = Zeitenplus::TimeSessionSpan
 
     expect(span.table_name).to eq('plus_time_session_spans')
     expect(span.primary_key).to eq('time_session_id')
@@ -42,7 +42,7 @@ RSpec.describe 'core time session write paths' do
   end
 
   it 'installs the Tier A callback on the core model' do
-    expect(TimeSession).to include(LalabasePlus::TimeSessionSpanCallbacks)
+    expect(TimeSession).to include(Zeitenplus::TimeSessionSpanCallbacks)
     expect(TimeSession.send(:_save_callbacks).map(&:filter)).to include(:plus_sync_time_session_span)
   end
 

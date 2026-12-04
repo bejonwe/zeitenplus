@@ -44,7 +44,7 @@ RSpec.describe 'POST /api/plus/v1/tickets/:ticket_id/posts', type: :request do
     expect(response).to have_http_status(:created)
     post_id = json_body.dig('data', 'id')
     ref = ActsAsTenant.with_tenant(organisation) do
-      LalabasePlus::ExternalRef.find_by(kind: 'email_message_id', value: '<in-3@example.test>')
+      Zeitenplus::ExternalRef.find_by(kind: 'email_message_id', value: '<in-3@example.test>')
     end
 
     expect(ref.record_type).to eq('Post')
@@ -61,7 +61,7 @@ RSpec.describe 'POST /api/plus/v1/tickets/:ticket_id/posts', type: :request do
     expect(response).to have_http_status(:created)
 
     count = ActsAsTenant.with_tenant(organisation) do
-      LalabasePlus::ExternalRef.where(kind: 'email_message_id', value: '<in-4@example.test>').count
+      Zeitenplus::ExternalRef.where(kind: 'email_message_id', value: '<in-4@example.test>').count
     end
     expect(count).to eq(1)
   end

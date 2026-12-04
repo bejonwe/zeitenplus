@@ -35,7 +35,7 @@ RSpec.describe 'Plus time session spans', type: :request do
 
   def write_span(session, start_time: '14:00', end_time: '15:30')
     ActsAsTenant.with_tenant(session.organisation) do
-      LalabasePlus::TimeSessionSpan.create!(
+      Zeitenplus::TimeSessionSpan.create!(
         time_session_id: session.id,
         start_time: start_time,
         end_time: end_time

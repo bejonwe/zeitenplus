@@ -15,7 +15,7 @@ RSpec.describe 'status option jsonb format contract' do
   after { ActsAsTenant.current_tenant = nil }
 
   def save(value, **options)
-    LalabasePlus::Actors::SaveTicketAttributeOption.call(
+    Zeitenplus::Actors::SaveTicketAttributeOption.call(
       attribute_definition: definition, value: value, current_user: user, **options
     )
   end

@@ -3,7 +3,7 @@
 require_relative '../../../engine_helper'
 
 # POST /api/plus/v1/tickets/:id/tags (R4 §1): add/remove tag names on one
-# ticket through the shared LalabasePlus::Tickets::TagChange rule.
+# ticket through the shared Zeitenplus::Tickets::TagChange rule.
 #
 # Pinned here: the answer shape, idempotency, an unusable name writing nothing,
 # the token's reach and project limit (404, never 403) and the read-only gate.

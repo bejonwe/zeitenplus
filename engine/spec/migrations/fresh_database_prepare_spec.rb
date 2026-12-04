@@ -14,7 +14,7 @@ require 'uri'
 # plus migrations as run without creating the `plus_*` tables.
 #
 # Keeping the engine's migrations in their own MigrationContext and running them
-# via `lalabase_plus:db:migrate` (and enhancing `db:prepare`) keeps both fresh
+# via `zeitenplus:db:migrate` (and enhancing `db:prepare`) keeps both fresh
 # installs and existing production databases working.
 RSpec.describe 'fresh database migration isolation', :real_transactions do
   let(:plus_tables) do
@@ -35,8 +35,8 @@ RSpec.describe 'fresh database migration isolation', :real_transactions do
     ]
   end
 
-  let(:temp_db_name) { "lalabase_plus_prepare_spec_#{Process.pid}" }
-  let(:temp_dir) { Dir.mktmpdir('lalabase_plus_schema') }
+  let(:temp_db_name) { "zeitenplus_prepare_spec_#{Process.pid}" }
+  let(:temp_dir) { Dir.mktmpdir('zeitenplus_schema') }
   let(:temp_db_url) { database_url_for(temp_db_name) }
 
   before do
@@ -107,7 +107,7 @@ RSpec.describe 'fresh database migration isolation', :real_transactions do
     conn&.close
   end
 
-  it 'does not let a newer upstream schema skip plus migrations, and creates plus tables via lalabase_plus:db:migrate' do
+  it 'does not let a newer upstream schema skip plus migrations, and creates plus tables via zeitenplus:db:migrate' do
     schema_path = write_future_schema!
 
     run_rails!(%w[db:schema:load], 'SCHEMA' => schema_path)
@@ -115,7 +115,7 @@ RSpec.describe 'fresh database migration isolation', :real_transactions do
     expect(after_load[:tables]).to be_empty
     expect(after_load[:versions] & plus_versions).to be_empty
 
-    run_rails!(%w[lalabase_plus:db:migrate])
+    run_rails!(%w[zeitenplus:db:migrate])
     after_migrate = inspect_temp_db
     expect(after_migrate[:tables]).to match_array(plus_tables)
     expect(after_migrate[:versions]).to include(*plus_versions)
@@ -124,9 +124,9 @@ RSpec.describe 'fresh database migration isolation', :real_transactions do
   it 'is idempotent when plus migrations are already recorded in schema_migrations (existing production DB)' do
     schema_path = write_future_schema!
     run_rails!(%w[db:schema:load], 'SCHEMA' => schema_path)
-    run_rails!(%w[lalabase_plus:db:migrate])
+    run_rails!(%w[zeitenplus:db:migrate])
 
-    expect { run_rails!(%w[lalabase_plus:db:migrate]) }.not_to raise_error
+    expect { run_rails!(%w[zeitenplus:db:migrate]) }.not_to raise_error
 
     after_second = inspect_temp_db
     expect(after_second[:tables]).to match_array(plus_tables)

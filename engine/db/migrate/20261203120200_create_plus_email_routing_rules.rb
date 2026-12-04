@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # R8 option A, matching step 3: sender/subject pattern -> project rules live in
-# lalabase instead of an n8n data table, so the pipeline reads one API answer.
+# zeitenplus instead of an n8n data table, so the pipeline reads one API answer.
 # A separate plus_ table, because a core column would be a core edit.
 class CreatePlusEmailRoutingRules < ActiveRecord::Migration[8.1]
   def change
