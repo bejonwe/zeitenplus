@@ -14,9 +14,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  engine-and-guards:
+  engine:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
 
     services:
       postgres:
@@ -72,8 +72,8 @@ jobs:
       - name: Install libvips and ImageMagick
         run: |
           sudo rm -f /etc/apt/sources.list.d/google-chrome.*
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libvips-dev imagemagick
+          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get update -qq -o Acquire::Retries=3
+          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -qq --no-install-recommends -o Acquire::Retries=3 libvips-dev imagemagick
 
       - name: Prepare database and Tailwind CSS
         working-directory: upstream
@@ -90,9 +90,85 @@ jobs:
         working-directory: upstream
         run: bundle exec rubocop plus/engine config/initializers/lalabase_plus.rb lib/tasks/lalabase_plus.rake
 
-      - name: Upstream guard specs
+      - name: Verify upstream schema stays untouched
         working-directory: upstream
-        run: ../script/guards
+        run: git diff --exit-code db/schema.rb
+
+  guards:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lalabase_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lalabase_test
+      REDIS_URL: redis://localhost:6379/0
+      DISABLE_EMAIL_NOTIFICATIONS: '1'
+      SELENIUM_REMOTE_URL: ''
+      DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL: 'true'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare upstream checkout and links
+        run: ./script/upstream
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          working-directory: upstream
+          bundler-cache: true
+
+      - name: Set up Node for browser assets
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: upstream/package-lock.json
+
+      - name: Install browser assets
+        working-directory: upstream
+        run: npm ci --ignore-scripts && npm run copy:fonts
+
+      - name: Install libvips and ImageMagick
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/google-chrome.*
+          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get update -qq -o Acquire::Retries=3
+          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -qq --no-install-recommends -o Acquire::Retries=3 libvips-dev imagemagick
+
+      - name: Prepare database and Tailwind CSS
+        working-directory: upstream
+        run: |
+          bin/rails db:schema:load
+          bin/rails lalabase_plus:db:migrate
+          bin/rails tailwindcss:build
+
+      - name: Upstream guard specs (shard ${{ matrix.shard }}/4)
+        working-directory: upstream
+        run: ../script/guards --shard ${{ matrix.shard }}/4
 
       - name: Verify upstream schema stays untouched
         working-directory: upstream
@@ -109,7 +185,7 @@ jobs:
         run: ./script/docker_check
 
   publish:
-    needs: [engine-and-guards, docker-check]
+    needs: [engine, guards, docker-check]
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30

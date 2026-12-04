@@ -7,14 +7,37 @@ root = File.expand_path('..', __dir__)
 upstream = File.join(root, 'upstream')
 abort "Missing #{upstream}. Run script/upstream first." unless Dir.exist?(upstream)
 
-Dir.chdir(upstream)
+args = ARGV.dup
+list_only = !args.delete('--list').nil?
 
-if File.executable?('script/guards')
-  exec('./script/guards', *ARGV)
+shard_index = nil
+shard_total = nil
+if (idx = args.index { |a| a == '--shard' || a.start_with?('--shard=') })
+  arg = args.delete_at(idx)
+  spec = arg.include?('=') ? arg.split('=', 2).last : args.delete_at(idx)
+  match = /\A(\d+)\/(\d+)\z/.match(spec.to_s)
+  abort "Invalid --shard #{spec.inspect}; expected INDEX/TOTAL (1-based)." unless match
+
+  shard_index = match[1].to_i
+  shard_total = match[2].to_i
+  abort "Invalid --shard #{spec.inspect}; expected 1 <= INDEX <= TOTAL." unless shard_index.between?(1, shard_total)
 end
 
+Dir.chdir(upstream)
+
 workflow_path = '.github/workflows/guards.yml'
-abort "Missing #{workflow_path} in #{upstream}." unless File.exist?(workflow_path)
+
+if File.executable?('script/guards') && !list_only && shard_index.nil?
+  exec('./script/guards', *args)
+end
+
+unless File.exist?(workflow_path)
+  if File.executable?('script/guards') && !list_only
+    exit 0 if shard_index && shard_index > 1
+    exec('./script/guards', *args)
+  end
+  abort "Missing #{workflow_path} in #{upstream}."
+end
 
 workflow = YAML.safe_load_file(workflow_path, aliases: true)
 steps = workflow.fetch('jobs').values.flat_map { |job| job['steps'] || [] }
@@ -25,14 +48,24 @@ paths = steps.filter_map { |step| step['run'] }
 
 abort "No rspec steps found in #{workflow_path}." if paths.empty?
 
-if ARGV.delete('--list')
+migration_versions_spec = paths.delete('spec/config/migration_versions_spec.rb')
+
+if shard_index
+  paths = paths.each_with_index.filter_map { |path, i| path if (i % shard_total) == (shard_index - 1) }
+  migration_versions_spec = nil unless shard_index == 1
+end
+
+if list_only
+  puts migration_versions_spec if migration_versions_spec
   puts paths
   exit 0
 end
 
-if ARGV.empty? && paths.delete('spec/config/migration_versions_spec.rb')
-  ok = system('bundle', 'exec', 'rspec', 'spec/config/migration_versions_spec.rb')
+if migration_versions_spec
+  ok = system('bundle', 'exec', 'rspec', migration_versions_spec, *args)
   exit($?.exitstatus || 1) unless ok
 end
 
-exec('bundle', 'exec', 'rspec', *paths, *ARGV)
+exit 0 if paths.empty?
+
+exec('bundle', 'exec', 'rspec', *paths, *args)
