@@ -1,8 +1,8 @@
-# Compose override that runs Zeiten+ for Lalabase with upstream's compose.yml.
+# Compose override that runs Zeiten+ with upstream's compose.yml.
 #
 # Zeiten+ is not published as a public image. Compose builds it locally from
 # this repository's Dockerfile, which layers the engine onto the official
-# upstream image (FROM ghcr.io/lalabase/lalabase:<UPSTREAM_VERSION>).
+# upstream image (matching the tag in UPSTREAM_VERSION).
 #
 #   git clone https://github.com/bejonwe/zeitenplus.git
 #   cp zeitenplus/compose.override.example.yml compose.override.yml
@@ -11,14 +11,14 @@
 #
 # Place it next to upstream's compose.yml, checked out at the tag in
 # zeitenplus/UPSTREAM_VERSION. The checked-out zeitenplus commit decides which
-# upstream release the image is built on, so LALABASE_VERSION in .env has no
-# effect on these services.
+# upstream release the image is built on, so the upstream version variable in
+# .env has no effect on these services.
 #
 # Optional .env variables:
 #   ZEITENPLUS_SRC=./zeitenplus      # path (or git URL) of this repository
-#   PLUS_N8N_EMAIL_WEBHOOK_URL=https://n8n.example.com/webhook/lalabase-email-reply
+#   PLUS_N8N_EMAIL_WEBHOOK_URL=https://n8n.example.com/webhook/zeitenplus-email-reply
 #   PLUS_WEBHOOK_SECRET=your-hmac-secret
-#   LALABASE_PLUS=0                  # boot without the engine, for bisecting
+#   ZEITENPLUS=0                     # boot without the engine, for bisecting
 
 x-zeitenplus-env: &zeitenplus-env
   PLUS_N8N_EMAIL_WEBHOOK_URL: ${PLUS_N8N_EMAIL_WEBHOOK_URL:-}

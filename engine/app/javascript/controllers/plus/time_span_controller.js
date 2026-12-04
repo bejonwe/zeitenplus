@@ -24,7 +24,7 @@ export const SELECTORS = {
 const ENHANCED = "plusTimeSpanEnhanced"
 const INPUT_MARKER = "plusTimeSpanInput"
 
-// Kept in step with lalabase_plus.time_sessions.span.* in config/locales.
+// Kept in step with zeitenplus.time_sessions.span.* in config/locales.
 const LABELS = {
   de: { start: "Start", end: "Ende" },
   en: { start: "Start", end: "End" }

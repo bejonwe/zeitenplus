@@ -47,7 +47,7 @@ RSpec.describe 'MCP+ reply_by_email', type: :request do
         expect(response.dig('result', 'isError')).to be_falsey
         payload = JSON.parse(response.dig('result', 'content', 0, 'text'))
         expect(payload['ticket_number']).to eq(11)
-        expect(enqueued_jobs.map { |job| job[:job] }).to include(LalabasePlus::EmailWebhookJob)
+        expect(enqueued_jobs.map { |job| job[:job] }).to include(Zeitenplus::EmailWebhookJob)
       end
     end
   end

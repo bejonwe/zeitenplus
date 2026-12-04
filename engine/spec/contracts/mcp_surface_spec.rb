@@ -7,18 +7,18 @@ require_relative '../engine_helper'
 RSpec.describe 'MCP+ surface contract' do
   it 'never reuses a core tool name' do
     core_names = ::Mcp::Dispatcher::TOOLS.map(&:tool_name)
-    plus_names = LalabasePlus::Tools::Registry::MCP.map(&:tool_name)
+    plus_names = Zeitenplus::Tools::Registry::MCP.map(&:tool_name)
 
     expect(plus_names & core_names).to be_empty
   end
 
   it 'keeps plus tool names unique among themselves' do
-    plus_names = LalabasePlus::Tools::Registry::MCP.map(&:tool_name)
+    plus_names = Zeitenplus::Tools::Registry::MCP.map(&:tool_name)
 
     expect(plus_names).to eq(plus_names.uniq)
   end
 
   it 'declares only admin tools in the admin flag, never a hidden core tool' do
-    expect(LalabasePlus::Tools::Registry::MCP).to all(respond_to(:admin?))
+    expect(Zeitenplus::Tools::Registry::MCP).to all(respond_to(:admin?))
   end
 end

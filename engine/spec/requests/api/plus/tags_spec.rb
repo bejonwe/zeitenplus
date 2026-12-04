@@ -55,7 +55,7 @@ RSpec.describe 'Tag directory and admin writes', type: :request do
   end
 
   def grant_admin!(token = write_token)
-    LalabasePlus::Permissions.grant_admin!(token)
+    Zeitenplus::Permissions.grant_admin!(token)
   end
 
   def in_org(&block)
@@ -111,7 +111,7 @@ RSpec.describe 'Tag directory and admin writes', type: :request do
 
     it 'refuses a read-only token even when a grant row exists' do
       read_only = create_plus_token(user: user, organisation: organisation, read_only: true)
-      LalabasePlus::TokenPermission.create!(personal_access_token: read_only, admin_writes: true)
+      Zeitenplus::TokenPermission.create!(personal_access_token: read_only, admin_writes: true)
 
       patch "#{tags_path}/#{tag.id}", params: { name: 'neu' }, headers: plus_auth_headers(read_only), as: :json
 
@@ -122,7 +122,7 @@ RSpec.describe 'Tag directory and admin writes', type: :request do
     it 'refuses an admin grant when the user is no account admin' do
       plain_user = create_plus_actor(organisation: organisation)
       plain_token = create_plus_token(user: plain_user, organisation: organisation, read_only: false)
-      LalabasePlus::Permissions.grant_admin!(plain_token)
+      Zeitenplus::Permissions.grant_admin!(plain_token)
 
       patch "#{tags_path}/#{tag.id}", params: { name: 'neu' },
                                       headers: plus_auth_headers(plain_token), as: :json

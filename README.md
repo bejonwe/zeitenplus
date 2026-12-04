@@ -1,7 +1,7 @@
 # Zeiten+ for Lalabase
 
 **Zeiten+** (`zeitenplus`) is an unofficial extension for [Lalabase](https://github.com/lalabase/lalabase)
-(`AGPL-3.0-only`): an additive Rails engine (`lalabase_plus`) plus a Dockerfile that layers it onto
+(`AGPL-3.0-only`): an additive Rails engine (`zeitenplus`) plus a Dockerfile that layers it onto
 the official Lalabase release image.
 
 Zeiten+ adds REST endpoints (`/api/plus/v1`), an extended MCP server (`/api/plus/mcp`, all core
@@ -11,20 +11,19 @@ grant, and email/webhook integration hooks — without editing upstream files.
 
 > Zeiten+ is not affiliated with, endorsed by or supported by the Lalabase project or
 > gboyke solutions UG. Lalabase is a registered trademark of gboyke solutions UG; see upstream's
-> [TRADEMARKS.md](https://github.com/lalabase/lalabase/blob/main/TRADEMARKS.md). Identifiers such
-> as `LalabasePlus`, `lalabase_plus` and `/api/plus` are code names, not product names.
+> [TRADEMARKS.md](https://github.com/lalabase/lalabase/blob/main/TRADEMARKS.md).
 
 ## How it is built
 
 `Dockerfile` layers the engine and two thin overlay files directly onto the published upstream
-release image (`FROM ghcr.io/lalabase/lalabase:<tag>`; the default `ARG LALABASE_TAG` always equals
+release image (`FROM ghcr.io/lalabase/lalabase:<tag>`; the default `ARG UPSTREAM_TAG` always equals
 [`UPSTREAM_VERSION`](UPSTREAM_VERSION)):
 
-* [`engine/`](engine/) — the `lalabase_plus` Rails engine (controllers, services, models,
+* [`engine/`](engine/) — the `zeitenplus` Rails engine (controllers, services, models,
   migrations, Stimulus controllers, locales, specs; see [`engine/API.md`](engine/API.md))
-* [`overlay/`](overlay/) — `config/initializers/lalabase_plus.rb` (boots the engine unless
-  `LALABASE_PLUS=0`) and `lib/tasks/lalabase_plus.rake` (exposes `plus:*` and
-  `lalabase_plus:db:migrate` tasks)
+* [`overlay/`](overlay/) — `config/initializers/zeitenplus.rb` (boots the engine unless
+  `ZEITENPLUS=0`) and `lib/tasks/zeitenplus.rake` (exposes `plus:*` and
+  `zeitenplus:db:migrate` tasks)
 * [`Dockerfile`](Dockerfile) — copies `engine/` and `overlay/` onto the upstream image and runs
   `assets:precompile` so the engine's Stimulus controllers are included in the importmap
 
@@ -49,8 +48,8 @@ maintainer's own deployments; it is not available to others.)
    docker compose -f compose.yml -f compose.override.yml build --pull
    docker compose -f compose.yml -f compose.override.yml up -d
    ```
-   The entrypoint runs `db:prepare`, which invokes `lalabase_plus:db:migrate` automatically. You can
-   also run `docker compose exec web ./bin/rails lalabase_plus:db:migrate` explicitly at any time.
+   The entrypoint runs `db:prepare`, which invokes `zeitenplus:db:migrate` automatically. You can
+   also run `docker compose exec web ./bin/rails zeitenplus:db:migrate` explicitly at any time.
 
 To update, `git -C zeitenplus pull`, switch upstream's `compose.yml` to the new
 `UPSTREAM_VERSION` tag, read upstream's upgrade notes, then repeat step 4.
@@ -58,7 +57,7 @@ To update, `git -C zeitenplus pull`, switch upstream's `compose.yml` to the new
 Without Compose: `docker build -t zeitenplus:local .` builds the same image.
 
 To bisect an issue against untouched upstream behaviour without rebuilding, set
-`LALABASE_PLUS=0` in `.env` and restart.
+`ZEITENPLUS=0` in `.env` and restart.
 
 ## Rake tasks
 
@@ -73,7 +72,7 @@ bin/rails 'plus:time_sessions:backfill_spans'                  # dry run
 bin/rails 'plus:time_sessions:backfill_spans[<org_uuid>,1]'     # apply
 
 # Run pending engine migrations (also invoked automatically by db:prepare)
-bin/rails lalabase_plus:db:migrate
+bin/rails zeitenplus:db:migrate
 ```
 
 ## Development & testing
@@ -86,7 +85,7 @@ docker compose -f dev/docker-compose.test.yml build
 docker compose -f dev/docker-compose.test.yml up -d db redis
 docker compose -f dev/docker-compose.test.yml run --rm test bash -lc '
   npm ci --ignore-scripts && npm run copy:fonts &&
-  bin/rails db:drop db:create db:schema:load && bin/rails lalabase_plus:db:migrate &&
+  bin/rails db:drop db:create db:schema:load && bin/rails zeitenplus:db:migrate &&
   bin/rails tailwindcss:build &&
   bundle exec rspec plus/engine/spec
 '

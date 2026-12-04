@@ -2,7 +2,7 @@
 
 require_relative '../../engine_helper'
 
-RSpec.describe LalabasePlus::Actors::CreateProject do
+RSpec.describe Zeitenplus::Actors::CreateProject do
   let(:organisation) { create(:organisation) }
   let(:user) { create_plus_actor(organisation: organisation, admin: true) }
 
@@ -50,7 +50,7 @@ RSpec.describe LalabasePlus::Actors::CreateProject do
 
     expect(result).not_to be_success
     expect(result.code).to eq(:name_taken)
-    expect(result.errors).to eq([I18n.t('lalabase_plus.projects.name_taken')])
+    expect(result.errors).to eq([I18n.t('zeitenplus.projects.name_taken')])
   end
 
   it 'refuses a blank name as :name_invalid, never with a model message' do
@@ -58,7 +58,7 @@ RSpec.describe LalabasePlus::Actors::CreateProject do
 
     expect(result).not_to be_success
     expect(result.code).to eq(:name_invalid)
-    expect(result.errors).to eq([I18n.t('lalabase_plus.projects.name_invalid')])
+    expect(result.errors).to eq([I18n.t('zeitenplus.projects.name_invalid')])
   end
 
   it 'rolls the project back when the default services fail' do

@@ -4,7 +4,7 @@ require_relative '../../../engine_helper'
 
 # S5 + S7.2 over REST: POST /api/plus/v1/tickets/:ticket_id/time_sessions and
 # PATCH /api/plus/v1/time_sessions/:id with start/end and tags. The rule itself
-# is unit-specified (LalabasePlus::TimeSessions::Booking); these specs prove the
+# is unit-specified (Zeitenplus::TimeSessions::Booking); these specs prove the
 # endpoints wire it, the guards and the answers, and that REST and MCP+ agree.
 RSpec.describe 'Plus API time session booking', type: :request do
   let(:organisation) { create(:organisation) }
@@ -47,8 +47,8 @@ RSpec.describe 'Plus API time session booking', type: :request do
 
   def create_span(session, start_time:, end_time:)
     ActsAsTenant.with_tenant(organisation) do
-      LalabasePlus::TimeSessionSpan.create!(time_session_id: session.id,
-                                            start_time: start_time, end_time: end_time)
+      Zeitenplus::TimeSessionSpan.create!(time_session_id: session.id,
+                                          start_time: start_time, end_time: end_time)
     end
   end
 

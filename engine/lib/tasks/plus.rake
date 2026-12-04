@@ -19,7 +19,7 @@ namespace :plus do
     desc 'Grant organisation admin writes to a personal access token id'
     task :grant_admin, [:token_id] => :environment do |_task, args|
       token = PersonalAccessToken.find(args[:token_id])
-      LalabasePlus::Permissions.grant_admin!(token)
+      Zeitenplus::Permissions.grant_admin!(token)
       puts "admin_writes granted to token #{token.id} (#{token.name})"
     rescue ActiveRecord::RecordNotFound
       abort "no token with id #{args[:token_id]}"
@@ -30,7 +30,7 @@ namespace :plus do
     desc 'Revoke organisation admin writes from a personal access token id'
     task :revoke_admin, [:token_id] => :environment do |_task, args|
       token = PersonalAccessToken.find(args[:token_id])
-      LalabasePlus::Permissions.revoke_admin!(token)
+      Zeitenplus::Permissions.revoke_admin!(token)
       puts "admin_writes revoked from token #{token.id} (#{token.name})"
     rescue ActiveRecord::RecordNotFound
       abort "no token with id #{args[:token_id]}"
@@ -38,7 +38,7 @@ namespace :plus do
 
     desc 'List the tokens that hold organisation admin writes'
     task list: :environment do
-      rows = LalabasePlus::TokenPermission.where(admin_writes: true).includes(:personal_access_token)
+      rows = Zeitenplus::TokenPermission.where(admin_writes: true).includes(:personal_access_token)
       if rows.empty?
         puts 'no token holds admin_writes'
       else
@@ -54,7 +54,7 @@ namespace :plus do
     desc 'Backfill start/end spans from a leading HH:MM-HH:MM prefix in the description'
     task :backfill_spans, %i[organisation_id apply] => :environment do |_task, args|
       apply = args[:apply].to_s == '1'
-      result = LalabasePlus::TimeSessions::SpanBackfill.new(
+      result = Zeitenplus::TimeSessions::SpanBackfill.new(
         organisation_id: args[:organisation_id],
         apply: apply
       ).call
@@ -69,26 +69,26 @@ namespace :plus do
       else
         puts 'spans created: 0 (dry run; pass apply=1 to write)'
       end
-    rescue LalabasePlus::TimeSessions::SpanBackfill::InvalidOrganisationId,
-           LalabasePlus::TimeSessions::SpanBackfill::OrganisationNotFound => e
+    rescue Zeitenplus::TimeSessions::SpanBackfill::InvalidOrganisationId,
+           Zeitenplus::TimeSessions::SpanBackfill::OrganisationNotFound => e
       abort e.message
     end
   end
 end
 
-namespace :lalabase_plus do
+namespace :zeitenplus do
   namespace :db do
-    desc 'Run pending lalabase_plus engine migrations'
+    desc 'Run pending zeitenplus engine migrations'
     task migrate: :environment do
-      next unless defined?(LalabasePlus) && LalabasePlus.enabled?
+      next unless defined?(Zeitenplus) && Zeitenplus.enabled?
 
-      LalabasePlus::Boot.migrate!
+      Zeitenplus::Boot.migrate!
     end
   end
 end
 
 if Rake::Task.task_defined?('db:prepare')
   Rake::Task['db:prepare'].enhance do
-    Rake::Task['lalabase_plus:db:migrate'].invoke
+    Rake::Task['zeitenplus:db:migrate'].invoke
   end
 end

@@ -7,7 +7,7 @@ RSpec.describe 'R2 project tools on MCP+', type: :request do
   let(:user) { create_plus_actor(organisation: organisation, admin: true) }
   let(:token) { create_plus_token(user: user, organisation: organisation, read_only: false) }
 
-  before { LalabasePlus::Permissions.grant_admin!(token) }
+  before { Zeitenplus::Permissions.grant_admin!(token) }
 
   def headers(pat = token)
     plus_auth_headers(pat).merge('Content-Type' => 'application/json')
@@ -83,7 +83,7 @@ RSpec.describe 'R2 project tools on MCP+', type: :request do
 
       scoped_project = project_in(organisation)
       scoped = create_plus_project_token(user: user, organisation: organisation, projects: [scoped_project])
-      LalabasePlus::Permissions.grant_admin!(scoped)
+      Zeitenplus::Permissions.grant_admin!(scoped)
       result = call_tool('create_project', token: scoped, organisation_id: organisation.id, name: 'Scoped')
       expect(code(result)).to eq('refused')
       expect(reason(result)).to eq('project_scoped')
@@ -102,7 +102,7 @@ RSpec.describe 'R2 project tools on MCP+', type: :request do
         reach: ungranted.reach, token: ungranted
       )
 
-      result = LalabasePlus::Tools::CreateProject.execute(
+      result = Zeitenplus::Tools::CreateProject.execute(
         args: { organisation_id: organisation.id, name: 'Ohne Grant' }, context: context
       )
 

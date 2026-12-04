@@ -8,8 +8,7 @@ ARG RUBY_VERSION=4.0.10
 FROM docker.io/library/ruby:${RUBY_VERSION}-slim-trixie
 
 ENV RAILS_ENV=test \
-    BUNDLE_PATH=/usr/local/bundle \
-    LALABASE_CONTAINER=1
+    BUNDLE_PATH=/usr/local/bundle
 
 RUN apt-get update -qq && \
     apt-get install --no-install-recommends -y \

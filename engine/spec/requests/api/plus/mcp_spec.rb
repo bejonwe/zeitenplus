@@ -24,7 +24,7 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
     expect(plus.first(core.size)).to eq(core)
     # This token is read-only, so only the reading plus tools follow.
     expect(plus.drop(core.size)).to eq(
-      LalabasePlus::Tools::Registry::MCP.reject(&:mutating?).map(&:tool_name)
+      Zeitenplus::Tools::Registry::MCP.reject(&:mutating?).map(&:tool_name)
     )
   end
 
@@ -49,21 +49,21 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
   end
 
   it 'appends a plus tool after every core tool' do
-    fake = Class.new(LalabasePlus::Tools::Base) do
+    fake = Class.new(Zeitenplus::Tools::Base) do
       def self.tool_name = 'plus_spec_tool'
       def self.description = 'A tool that exists only in this spec.'
       def self.input_schema = { type: 'object', properties: {} }
       def self.execute(*, **) = ::Lalabase::Tools::Result.new(content: 'ok')
     end
 
-    stub_const('LalabasePlus::Tools::Registry::MCP', [fake])
+    stub_const('Zeitenplus::Tools::Registry::MCP', [fake])
 
     expect(tool_names.last).to eq('plus_spec_tool')
     expect(tool_names.first).to eq(tool_names('/api/mcp').first)
   end
 
   it 'hides a mutating plus tool from a read-only token' do
-    fake = Class.new(LalabasePlus::Tools::Base) do
+    fake = Class.new(Zeitenplus::Tools::Base) do
       def self.tool_name = 'plus_spec_write'
       def self.description = 'A write that exists only in this spec.'
       def self.input_schema = { type: 'object', properties: {} }
@@ -71,7 +71,7 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
       def self.execute(*, **) = ::Lalabase::Tools::Result.new(content: 'ok')
     end
 
-    stub_const('LalabasePlus::Tools::Registry::MCP', [fake])
+    stub_const('Zeitenplus::Tools::Registry::MCP', [fake])
 
     expect(tool_names).not_to include('plus_spec_write')
 
@@ -83,7 +83,7 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
   end
 
   it 'hides an admin tool from a token without the plus admin permission' do
-    fake = Class.new(LalabasePlus::Tools::Base) do
+    fake = Class.new(Zeitenplus::Tools::Base) do
       def self.tool_name = 'plus_spec_admin'
       def self.description = 'An admin tool that exists only in this spec.'
       def self.input_schema = { type: 'object', properties: {} }
@@ -91,7 +91,7 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
       def self.execute(*, **) = ::Lalabase::Tools::Result.new(content: 'ok')
     end
 
-    stub_const('LalabasePlus::Tools::Registry::MCP', [fake])
+    stub_const('Zeitenplus::Tools::Registry::MCP', [fake])
 
     expect(tool_names).not_to include('plus_spec_admin')
   end

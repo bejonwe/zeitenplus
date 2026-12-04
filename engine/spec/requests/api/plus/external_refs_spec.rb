@@ -23,8 +23,8 @@ RSpec.describe 'GET /api/plus/v1/external_refs', type: :request do
 
   it 'answers the ticket a message id belongs to' do
     ActsAsTenant.with_tenant(organisation) do
-      LalabasePlus::ExternalRef.create!(organisation: organisation, record: ticket,
-                                        kind: 'email_message_id', value: '<in-1@example.test>')
+      Zeitenplus::ExternalRef.create!(organisation: organisation, record: ticket,
+                                      kind: 'email_message_id', value: '<in-1@example.test>')
     end
 
     get_ref(kind: 'email_message_id', value: '<in-1@example.test>')
@@ -42,8 +42,8 @@ RSpec.describe 'GET /api/plus/v1/external_refs', type: :request do
       create(:post, ticket: ticket, user: user, organisation: organisation)
     end
     ActsAsTenant.with_tenant(organisation) do
-      LalabasePlus::ExternalRef.create!(organisation: organisation, record: post,
-                                        kind: 'email_message_id', value: '<in-2@example.test>')
+      Zeitenplus::ExternalRef.create!(organisation: organisation, record: post,
+                                      kind: 'email_message_id', value: '<in-2@example.test>')
     end
 
     get_ref(kind: 'email_message_id', value: '<in-2@example.test>')
@@ -59,8 +59,8 @@ RSpec.describe 'GET /api/plus/v1/external_refs', type: :request do
     ActsAsTenant.with_tenant(other) do
       other_project = create_plus_project(other)
       other_ticket = create(:ticket, project: other_project, organisation: other, creator: user)
-      LalabasePlus::ExternalRef.create!(organisation: other, record: other_ticket,
-                                        kind: 'email_message_id', value: '<foreign@example.test>')
+      Zeitenplus::ExternalRef.create!(organisation: other, record: other_ticket,
+                                      kind: 'email_message_id', value: '<foreign@example.test>')
     end
 
     get_ref(kind: 'email_message_id', value: '<foreign@example.test>')
@@ -74,8 +74,8 @@ RSpec.describe 'GET /api/plus/v1/external_refs', type: :request do
       create(:ticket, project: other_project, organisation: organisation, creator: user)
     end
     ActsAsTenant.with_tenant(organisation) do
-      LalabasePlus::ExternalRef.create!(organisation: organisation, record: other_ticket,
-                                        kind: 'email_message_id', value: '<limited@example.test>')
+      Zeitenplus::ExternalRef.create!(organisation: organisation, record: other_ticket,
+                                      kind: 'email_message_id', value: '<limited@example.test>')
     end
 
     limited = create_plus_token(user: user, organisation: organisation,
