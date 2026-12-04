@@ -2,6 +2,33 @@
 
 Newest first. One entry per release.
 
+## 0.15.0 — Zeiten+ personal hours dashboard, calendar & sortable list
+
+- Added `GET /org/:organisation_id/zeiten-plus` (`Zeitenplus::WorklogController#index`),
+  inheriting `::Organisations::BaseController`, gated by
+  `TimeSessionNavigationService#can_show_all_time_sessions_menu?`, and scoped to
+  `current_user`'s own non-deleted entries through `policy_scope(::TimeSession)`
+  across both billed and unbilled bookings.
+- Added Tier B navigation injection (`controllers/plus/navigation_controller.js`)
+  for **Zeiten+** right below **Zeiten** in `#sidebar`, in core's Times subnav
+  tab strip, and in `mobile/more`, plus core's `organisations/shared/subnav` on
+  the Zeiten+ page itself.
+- Added `Zeitenplus::Worklog::Summary`: computes Today vs. Yesterday, This Week
+  vs. Previous Week (ISO Monday), and This Month vs. Previous Month totals,
+  signed deltas, safe `%`, and directions in a single PostgreSQL `FILTER` query.
+- Added `Zeitenplus::Worklog::CalendarLayout` and `Zeitenplus::Worklog::Query`:
+  pure interval-graph column packing for overlapping bookings (`a.start < b.end && b.start < a.end`,
+  rightward `col_span` expansion), adaptive block density (`compact`/`medium`/`full`),
+  auto-expanded hour grid, unscheduled all-day lane, weekend hidden-hours badge,
+  deterministic first-tag ordering, permission-gated ticket/meeting links, and
+  daily (`asc` default) / weekly (`desc` default) list views inside a Turbo Frame.
+- Added theme-aware `zeitenplus/worklog.css` supporting Light, Dark, and Pop
+  themes, interactive detail popover (`controllers/plus/worklog_controller.js`)
+  with Escape/outside-click handling and live current-time hairline, complete
+  `de`/`en` locale keys and named date formats, contract specs
+  (`worklog_web_hook_spec.rb`, `tailwind_classes_spec.rb`), request specs, and
+  headless Chrome E2E specs.
+
 ## 0.14.0 — S7.4 start/end in the web time form and lists (R1 §5, §7)
 
 - The core time form gains two optional time inputs (`plus[start_time]`,

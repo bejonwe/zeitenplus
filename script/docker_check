@@ -123,10 +123,13 @@ for table in plus_token_permissions plus_external_refs plus_email_routing_rules 
   test "${found}" = "1" || { echo "Missing table ${table}" >&2; exit 1; }
 done
 
-echo "Checking precompiled Stimulus assets and asset host hygiene..."
+echo "Checking precompiled Stimulus assets, worklog stylesheet, and asset host hygiene..."
 docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T web bash -lc '
   ls public/assets/controllers/plus/time_span_controller-*.js >/dev/null
   ls public/assets/controllers/plus/time_span_list_controller-*.js >/dev/null
+  ls public/assets/controllers/plus/navigation_controller-*.js >/dev/null
+  ls public/assets/controllers/plus/worklog_controller-*.js >/dev/null
+  ls public/assets/zeitenplus/worklog-*.css >/dev/null
   rc=0
   grep -rliE "//([a-z0-9-]+\.)*lalabase\.com" public/assets || rc=$?
   test "$rc" -eq 1

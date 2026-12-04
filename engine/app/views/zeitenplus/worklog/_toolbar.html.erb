@@ -1,0 +1,78 @@
+<%# locals: (worklog:) %>
+<% ranges = worklog.view == 'calendar' ? %w[day workweek week] : %w[day week] %>
+<div class="zp-wl-toolbar">
+  <div class="zp-wl-toolbar-group zp-wl-toolbar-left">
+    <div class="zp-wl-segmented" role="group" aria-label="<%= t('zeitenplus.worklog.toolbar.view_label') %>">
+      <% [['calendar', 'bi-calendar3'], ['list', 'bi-list-ul']].each do |view_key, icon_class| %>
+        <% active = worklog.view == view_key %>
+        <%= link_to worklog_path_for(current_organisation, worklog, view: view_key),
+              class: "zp-wl-seg-btn#{' zp-wl-seg-btn--active' if active}",
+              aria: { current: (active ? 'page' : nil) } do %>
+          <i class="bi <%= icon_class %>" aria-hidden="true"></i>
+          <span><%= t("zeitenplus.worklog.toolbar.view_#{view_key}") %></span>
+        <% end %>
+      <% end %>
+    </div>
+
+    <div class="zp-wl-segmented" role="group" aria-label="<%= t('zeitenplus.worklog.toolbar.range_label') %>">
+      <% ranges.each do |range_key| %>
+        <% active = worklog.range == range_key %>
+        <%= link_to worklog_path_for(current_organisation, worklog, range: range_key),
+              class: "zp-wl-seg-btn#{' zp-wl-seg-btn--active' if active}",
+              aria: { current: (active ? 'page' : nil) } do %>
+          <span><%= t("zeitenplus.worklog.toolbar.range_#{range_key}") %></span>
+          <% if range_key == 'week' && worklog.range == 'workweek' && worklog.weekend_minutes.positive? %>
+            <span class="zp-wl-weekend-badge">
+              <%= t('zeitenplus.worklog.toolbar.weekend_hidden',
+                    duration: worklog_format_duration(worklog.weekend_minutes)) %>
+            </span>
+          <% end %>
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="zp-wl-toolbar-group zp-wl-toolbar-center">
+    <div class="zp-wl-nav-group">
+      <%= link_to worklog_path_for(current_organisation, worklog, date: worklog_nav_date(worklog, :prev)),
+            class: 'zp-wl-nav-btn',
+            title: t('zeitenplus.worklog.toolbar.prev'),
+            aria: { label: t('zeitenplus.worklog.toolbar.prev') } do %>
+        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+      <% end %>
+      <%= link_to t('zeitenplus.worklog.toolbar.today'),
+            worklog_path_for(current_organisation, worklog, date: worklog.today),
+            class: 'zp-wl-nav-btn' %>
+      <%= link_to worklog_path_for(current_organisation, worklog, date: worklog_nav_date(worklog, :next)),
+            class: 'zp-wl-nav-btn',
+            title: t('zeitenplus.worklog.toolbar.next'),
+            aria: { label: t('zeitenplus.worklog.toolbar.next') } do %>
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      <% end %>
+    </div>
+    <h2 class="zp-wl-period-title"><%= worklog_period_heading(worklog) %></h2>
+  </div>
+
+  <div class="zp-wl-toolbar-group zp-wl-toolbar-right">
+    <% if worklog.view == 'list' %>
+      <% next_sort = worklog_opposite_sort(worklog.sort) %>
+      <%= link_to worklog_path_for(
+              current_organisation,
+              worklog,
+              view: 'list',
+              range: worklog.range,
+              date: worklog.anchor_date,
+              sort: next_sort
+            ),
+            class: 'zp-wl-sort-btn',
+            title: t('zeitenplus.worklog.toolbar.sort_label'),
+            aria: { label: "#{t('zeitenplus.worklog.toolbar.sort_label')}: #{t("zeitenplus.worklog.toolbar.sort_#{worklog.sort}")}" } do %>
+        <i class="bi <%= worklog.sort == 'asc' ? 'bi-sort-up' : 'bi-sort-down' %>" aria-hidden="true"></i>
+        <span><%= t("zeitenplus.worklog.toolbar.sort_#{worklog.sort}") %></span>
+      <% end %>
+    <% end %>
+    <div class="zp-wl-total-pill">
+      <%= t('zeitenplus.worklog.toolbar.total_hours', duration: worklog_format_duration(worklog.total_minutes)) %>
+    </div>
+  </div>
+</div>

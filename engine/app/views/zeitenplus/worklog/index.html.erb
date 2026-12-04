@@ -1,0 +1,39 @@
+<% content_for :title, t('zeitenplus.worklog.title') %>
+<% content_for :head do %>
+  <%= stylesheet_link_tag 'zeitenplus/worklog', 'data-turbo-track': 'reload' %>
+<% end %>
+
+<div class="zp-wl-page">
+  <%= render 'organisations/shared/subnav',
+        tabs: worklog_subnav_tabs(current_organisation),
+        active: :worklog,
+        aria_label: t('zeitenplus.worklog.subnav_aria_label'),
+        title: t('zeitenplus.worklog.title') %>
+
+  <%= render 'zeitenplus/worklog/kpi_strip', cards: @kpi_cards %>
+
+  <turbo-frame id="zeitenplus_worklog_workspace" data-turbo-action="advance">
+    <div class="zp-wl-workspace"
+         data-controller="plus--worklog"
+         data-plus--worklog-start-hour-value="<%= @calendar&.start_hour || 8 %>"
+         data-plus--worklog-end-hour-value="<%= @calendar&.end_hour || 18 %>"
+         data-plus--worklog-px-per-hour-value="<%= @calendar&.px_per_hour || 60 %>"
+         data-plus--worklog-today-iso-value="<%= @worklog.today.iso8601 %>">
+      <%= render 'zeitenplus/worklog/toolbar', worklog: @worklog %>
+
+      <% if @worklog.view == 'calendar' %>
+        <%= render 'zeitenplus/worklog/calendar', worklog: @worklog, calendar: @calendar %>
+      <% else %>
+        <%= render 'zeitenplus/worklog/list', worklog: @worklog %>
+      <% end %>
+
+      <div class="zp-wl-popover"
+           role="dialog"
+           aria-modal="false"
+           hidden
+           data-plus--worklog-target="popover">
+        <div class="zp-wl-popover-body" data-plus--worklog-target="popoverBody"></div>
+      </div>
+    </div>
+  </turbo-frame>
+</div>

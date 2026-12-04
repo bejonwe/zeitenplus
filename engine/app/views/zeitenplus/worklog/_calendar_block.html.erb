@@ -1,0 +1,65 @@
+<%# locals: (block:) %>
+<% entry = block.entry %>
+<% density = block.density.to_s %>
+<% overlapping = worklog_block_overlapping?(block) %>
+<% block_classes = [
+     'zp-wl-block',
+     "zp-wl-block--#{density}",
+     ('zp-wl-block--overlapping' if overlapping),
+     ('zp-wl-block--billed' if entry.billed)
+   ].compact.join(' ') %>
+<div class="<%= block_classes %>"
+     style="--zp-top: <%= block.top_px %>px; --zp-height: <%= block.height_px %>px; --zp-left: <%= block.left_pct %>%; --zp-width: <%= block.width_pct %>%;"
+     data-zp-block="true"
+     data-time-session-id="<%= entry.session.id %>"
+     data-editable="<%= worklog_entry_editable?(entry) %>"
+     data-project-tone="<%= worklog_project_tone(entry.project) %>"
+     data-action="click->plus--worklog#openPopover keydown->plus--worklog#openPopover"
+     tabindex="0"
+     role="button"
+     aria-expanded="false">
+  <% if density == 'compact' %>
+    <% if (span_label = worklog_time_span_label(entry)) %>
+      <span class="zp-wl-block-time"><%= span_label %></span>
+    <% end %>
+    <span class="zp-wl-block-duration"><%= worklog_format_duration(entry.duration_minutes) %></span>
+    <span class="zp-wl-block-project"><%= entry.project.name %></span>
+    <% if (subject_tag = worklog_subject_tag(entry)) %>
+      <span class="zp-wl-block-subject"><%= subject_tag %></span>
+    <% end %>
+  <% else %>
+    <div class="zp-wl-block-head">
+      <% if (span_label = worklog_time_span_label(entry)) %>
+        <span class="zp-wl-block-time"><%= span_label %></span>
+      <% end %>
+      <span class="zp-wl-block-duration"><%= worklog_format_duration(entry.duration_minutes) %></span>
+    </div>
+
+    <div class="zp-wl-block-project"><%= entry.project.name %></div>
+
+    <% if (subject_tag = worklog_subject_tag(entry)) %>
+      <div class="zp-wl-block-subject"><%= subject_tag %></div>
+    <% end %>
+
+    <% if density == 'full' && entry.session.description.present? %>
+      <div class="zp-wl-block-desc"><%= entry.session.description %></div>
+    <% end %>
+
+    <% if entry.first_tag || entry.billed || overlapping %>
+      <div class="zp-wl-block-tags">
+        <%= worklog_first_tag_badge(entry) %>
+        <% if entry.billed %>
+          <span class="zp-wl-status-badge zp-wl-status-badge--billed"><%= t('zeitenplus.worklog.entry.billed_badge') %></span>
+        <% end %>
+        <% if overlapping %>
+          <span class="zp-wl-overlap-badge" title="<%= t('zeitenplus.worklog.calendar.overlap_badge') %>">
+            <i class="bi bi-layers" aria-hidden="true"></i>
+            <span class="sr-only"><%= t('zeitenplus.worklog.calendar.overlap_badge') %></span>
+          </span>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+
+  <template data-zp-popover-template><%= render 'zeitenplus/worklog/detail_popover', entry: entry %></template>
+</div>

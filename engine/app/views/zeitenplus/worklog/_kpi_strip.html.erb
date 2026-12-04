@@ -1,0 +1,36 @@
+<%# locals: (cards:) %>
+<section class="zp-wl-kpi-section" aria-label="<%= t('zeitenplus.worklog.kpi.section_label') %>">
+  <div class="zp-wl-kpi-grid">
+    <% cards.each do |card| %>
+      <% delta_minutes = worklog_kpi_delta_minutes(card) %>
+      <% direction = worklog_kpi_direction(delta_minutes) %>
+      <% direction_icon = case direction
+                          when 'up' then 'bi-arrow-up-short'
+                          when 'down' then 'bi-arrow-down-short'
+                          else 'bi-dash'
+                          end %>
+      <article class="zp-wl-kpi-card">
+        <div class="zp-wl-kpi-label"><%= t("zeitenplus.worklog.kpi.#{card.current_label}") %></div>
+        <div class="zp-wl-kpi-main">
+          <div class="zp-wl-kpi-value"><%= worklog_format_duration(card.current_minutes) %></div>
+          <span class="zp-wl-kpi-delta zp-wl-kpi-delta--<%= direction %>">
+            <i class="bi <%= direction_icon %>" aria-hidden="true"></i>
+            <span><%= worklog_format_signed_delta(delta_minutes) %></span>
+            <% if (pct = worklog_format_percent(card.delta_percent)) %>
+              <span class="zp-wl-kpi-pct">(<%= pct %>)</span>
+            <% end %>
+          </span>
+        </div>
+        <div class="zp-wl-kpi-baseline">
+          <% if card.previous_minutes.nil? %>
+            <%= t('zeitenplus.worklog.kpi.no_baseline') %>
+          <% else %>
+            <%= t('zeitenplus.worklog.kpi.vs_previous',
+                  label: t("zeitenplus.worklog.kpi.#{card.previous_label}"),
+                  value: worklog_format_duration(card.previous_minutes)) %>
+          <% end %>
+        </div>
+      </article>
+    <% end %>
+  </div>
+</section>
