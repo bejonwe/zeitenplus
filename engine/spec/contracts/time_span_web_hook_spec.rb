@@ -100,6 +100,7 @@ RSpec.describe 'plus time span web enhancement' do
   end
 
   it 'uses the session-authenticated engine routes, not the token API' do
+    Rails.application.reload_routes_unless_loaded
     paths = LalabasePlus::Engine.routes.routes.map { |route| route.path.spec.to_s }
     expect(paths).to include('/time_sessions/spans')
     expect(paths).to include('/time_sessions/:id/span')

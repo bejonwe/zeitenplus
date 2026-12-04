@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# Builds the derived Dockerfile image (unless --no-build is passed) and boots
+# an isolated Postgres + Valkey + web stack to verify fresh-DB migrations,
+# health, route mount, Stimulus assets, and absence of upstream host leakage.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${ROOT}"
+
+NO_BUILD=false
+if [ "${1:-}" = "--no-build" ]; then
+  NO_BUILD=true
+fi
+
+TAG="$(tr -d '[:space:]' < "${ROOT}/UPSTREAM_VERSION")"
+IMAGE="${IMAGE:-lalabaseplus:check-${TAG}}"
+PROJECT_NAME="lalabaseplus-check-$$"
+TMP_DIR="$(mktemp -d)"
+
+finish() {
+  local status=$?
+  if [ -f "${TMP_DIR}/compose.yml" ]; then
+    if [ "${status}" -ne 0 ]; then
+      echo "::group::Docker check logs"
+      docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" logs --no-color --tail 200 || true
+      echo "::endgroup::"
+    fi
+    docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" down -v --remove-orphans >/dev/null 2>&1 || true
+  fi
+  rm -rf "${TMP_DIR}"
+  exit "${status}"
+}
+trap finish EXIT
+
+if [ "${NO_BUILD}" != "true" ]; then
+  echo "Building ${IMAGE} from UPSTREAM_VERSION=${TAG}..."
+  docker build --build-arg "LALABASE_TAG=${TAG}" --tag "${IMAGE}" "${ROOT}"
+fi
+
+PG_PASS="$(openssl rand -hex 24)"
+SKB="$(openssl rand -hex 64)"
+ENC_PRIMARY="$(openssl rand -hex 32)"
+ENC_DET="$(openssl rand -hex 32)"
+ENC_SALT="$(openssl rand -hex 32)"
+
+cat > "${TMP_DIR}/compose.yml" <<EOF
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: lalabase
+      POSTGRES_USER: lalabase
+      POSTGRES_PASSWORD: ${PG_PASS}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lalabase -d lalabase"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: valkey/valkey:8-alpine
+
+  web:
+    image: ${IMAGE}
+    ports:
+      - "127.0.0.1::3000"
+    environment:
+      LALABASE_HOST: lalabase-ci.test:3000
+      LALABASE_FORCE_SSL: "false"
+      SECRET_KEY_BASE: ${SKB}
+      ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY: ${ENC_PRIMARY}
+      ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY: ${ENC_DET}
+      ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: ${ENC_SALT}
+      RAILS_ENV: production
+      DATABASE_URL: postgresql://db:5432/lalabase
+      DATABASE_USERNAME: lalabase
+      DATABASE_PASSWORD: ${PG_PASS}
+      REDIS_URL: redis://redis:6379/0
+      RAILS_MAX_THREADS: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/up"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 60s
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+EOF
+
+echo "Starting isolated stack (${PROJECT_NAME})..."
+docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" up -d --pull missing --wait --wait-timeout 180
+
+WEB_ADDR="$(docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" port web 3000)"
+echo "Checking HTTP endpoints on ${WEB_ADDR}..."
+curl -fsS -o /dev/null "http://${WEB_ADDR}/up"
+curl -fsS -o /dev/null -H "Host: lalabase-ci.test:3000" "http://${WEB_ADDR}/users/sign_in"
+
+foreign_code="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: evil.example" "http://${WEB_ADDR}/users/sign_in")"
+test "${foreign_code}" = "403" || { echo "Expected 403 for foreign host, got ${foreign_code}" >&2; exit 1; }
+
+me_code="$(curl -s -o /dev/null -w '%{http_code}' -H "Host: lalabase-ci.test:3000" "http://${WEB_ADDR}/api/plus/v1/me")"
+test "${me_code}" = "401" || { echo "Expected 401 for unauthenticated /api/plus/v1/me, got ${me_code}" >&2; exit 1; }
+
+echo "Checking explicit idempotent migration task and plus_* tables..."
+docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T web ./bin/rails lalabase_plus:db:migrate
+
+for table in plus_token_permissions plus_external_refs plus_email_routing_rules plus_time_session_spans; do
+  found="$(docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T db \
+    psql -U lalabase -d lalabase -tAc \
+    "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '${table}'")"
+  test "${found}" = "1" || { echo "Missing table ${table}" >&2; exit 1; }
+done
+
+echo "Checking precompiled Stimulus assets and asset host hygiene..."
+docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T web bash -lc '
+  ls public/assets/controllers/plus/time_span_controller-*.js >/dev/null
+  ls public/assets/controllers/plus/time_span_list_controller-*.js >/dev/null
+  rc=0
+  grep -rliE "//([a-z0-9-]+\.)*lalabase\.com" public/assets || rc=$?
+  test "$rc" -eq 1
+'
+
+echo "Docker check passed."

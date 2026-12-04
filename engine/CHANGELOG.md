@@ -1,6 +1,6 @@
 # Changelog — lalabase_plus engine
 
-Newest first. One entry per plan step (plus/IMPLEMENTATION_PLAN.md).
+Newest first. One entry per release.
 
 ## 0.14.0 — S7.4 start/end in the web time form and lists (R1 §5, §7)
 

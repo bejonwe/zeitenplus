@@ -1,0 +1,83 @@
+name: Upstream upgrade
+
+on:
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Upstream release tag override (default: newest 20* release)'
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-upgrade
+  cancel-in-progress: false
+
+jobs:
+  check-upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.UPGRADE_BOT_TOKEN || github.token }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.UPGRADE_BOT_TOKEN || github.token }}
+
+      - name: Resolve target upstream tag
+        id: tag
+        run: |
+          CURRENT="$(tr -d '[:space:]' < UPSTREAM_VERSION)"
+          if [ -n "${{ inputs.tag }}" ]; then
+            TARGET="${{ inputs.tag }}"
+          else
+            TARGET="$(
+              git ls-remote --tags --refs https://github.com/lalabase/lalabase.git '20*' \
+                | awk '{print $2}' \
+                | sed 's#refs/tags/##' \
+                | grep -E '^[0-9]{4}\.([1-9]|1[0-2])\.[0-9]+$' \
+                | sort -V \
+                | tail -n 1
+            )"
+          fi
+          [[ "${TARGET}" =~ ^[0-9]{4}\.([1-9]|1[0-2])\.[0-9]+$ ]] || { echo "::error::Invalid upstream tag: ${TARGET}"; exit 1; }
+          echo "current=${CURRENT}" >> "${GITHUB_OUTPUT}"
+          echo "target=${TARGET}" >> "${GITHUB_OUTPUT}"
+          if [ "${CURRENT}" = "${TARGET}" ]; then
+            echo "up_to_date=true" >> "${GITHUB_OUTPUT}"
+            echo "UPSTREAM_VERSION is already at ${CURRENT}."
+          else
+            echo "up_to_date=false" >> "${GITHUB_OUTPUT}"
+            echo "Upgrade available: ${CURRENT} -> ${TARGET}"
+          fi
+
+      - name: Open upgrade pull request
+        if: steps.tag.outputs.up_to_date == 'false'
+        run: |
+          TARGET="${{ steps.tag.outputs.target }}"
+          CURRENT="${{ steps.tag.outputs.current }}"
+          BRANCH="upgrade/${TARGET}"
+
+          git config user.name "lalabaseplus-bot"
+          git config user.email "lalabaseplus-bot@users.noreply.github.com"
+          git switch -c "${BRANCH}"
+          printf '%s\n' "${TARGET}" > UPSTREAM_VERSION
+          git add UPSTREAM_VERSION
+          git commit -m "chore(upstream): bump UPSTREAM_VERSION to ${TARGET}"
+          git push --force origin "${BRANCH}"
+
+          existing="$(gh pr list --head "${BRANCH}" --state open --json number --jq 'length')"
+          if [ "${existing}" = "0" ]; then
+            gh pr create \
+              --base main \
+              --head "${BRANCH}" \
+              --title "chore(upstream): upgrade to ${TARGET}" \
+              --body "Automated upstream release bump from \`${CURRENT}\` to \`${TARGET}\`. CI checks the engine suite, upstream guards, and derived Docker image boot."
+          else
+            echo "Pull request for ${BRANCH} already exists; branch updated."
+          fi

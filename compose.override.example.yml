@@ -1,0 +1,24 @@
+# Example Compose override to run Lalabase Plus with upstream's compose.yml.
+#
+# Copy next to upstream's compose.yml (checked out at the matching release tag)
+# and run:
+#   docker compose -f compose.yml -f compose.override.yml pull
+#   docker compose -f compose.yml -f compose.override.yml up -d
+#
+# Optional .env variables:
+#   LALABASE_PLUS_VERSION=2026.12.1
+#   PLUS_N8N_EMAIL_WEBHOOK_URL=https://n8n.example.com/webhook/lalabase-email-reply
+#   PLUS_WEBHOOK_SECRET=your-hmac-secret
+
+services:
+  web:
+    image: ghcr.io/bejonwe/lalabaseplus:${LALABASE_PLUS_VERSION:-2026.12.1}
+    environment:
+      PLUS_N8N_EMAIL_WEBHOOK_URL: ${PLUS_N8N_EMAIL_WEBHOOK_URL:-}
+      PLUS_WEBHOOK_SECRET: ${PLUS_WEBHOOK_SECRET:-}
+
+  worker:
+    image: ghcr.io/bejonwe/lalabaseplus:${LALABASE_PLUS_VERSION:-2026.12.1}
+    environment:
+      PLUS_N8N_EMAIL_WEBHOOK_URL: ${PLUS_N8N_EMAIL_WEBHOOK_URL:-}
+      PLUS_WEBHOOK_SECRET: ${PLUS_WEBHOOK_SECRET:-}

@@ -75,3 +75,20 @@ namespace :plus do
     end
   end
 end
+
+namespace :lalabase_plus do
+  namespace :db do
+    desc 'Run pending lalabase_plus engine migrations'
+    task migrate: :environment do
+      next unless defined?(LalabasePlus) && LalabasePlus.enabled?
+
+      LalabasePlus::Boot.migrate!
+    end
+  end
+end
+
+if Rake::Task.task_defined?('db:prepare')
+  Rake::Task['db:prepare'].enhance do
+    Rake::Task['lalabase_plus:db:migrate'].invoke
+  end
+end

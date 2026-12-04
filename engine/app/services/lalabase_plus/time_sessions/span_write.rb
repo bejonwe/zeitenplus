@@ -3,7 +3,7 @@
 module LalabasePlus
   module TimeSessions
     # Writes the sidecar span after the core web form saved its time entry
-    # (Tier A hook, plus/UPSTREAM_SYNC.md and plan step S7.4).
+    # (Tier A hook, docs/UPGRADING.md).
     #
     # The values arrive from the enhancement as `plus[start_time]` /
     # `plus[end_time]`, separate from `time_session[...]`, so the core's strong

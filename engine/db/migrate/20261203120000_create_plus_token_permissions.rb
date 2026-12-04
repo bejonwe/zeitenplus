@@ -2,7 +2,7 @@
 
 # R9: the per-token permission for organisation admin writes (projects, status
 # options, tag rename/merge/delete). A separate plus_ table, because adding a
-# column to personal_access_tokens is a core edit (plus/UPSTREAM_SYNC.md).
+# column to personal_access_tokens is a core edit (docs/UPGRADING.md).
 class CreatePlusTokenPermissions < ActiveRecord::Migration[8.1]
   def change
     create_table :plus_token_permissions, id: :uuid, default: -> { 'gen_random_uuid()' } do |t|

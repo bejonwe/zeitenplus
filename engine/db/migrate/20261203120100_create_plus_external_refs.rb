@@ -3,7 +3,7 @@
 # R8 option A: an external identifier attached to a ticket or a comment, so the
 # n8n pipeline can store an email Message-ID and find the record again on a
 # re-delivered mail. A separate plus_ table, because a core column would be a
-# core edit (plus/UPSTREAM_SYNC.md).
+# core edit (docs/UPGRADING.md).
 #
 # The unique index is per organisation, kind and value: one Message-ID names
 # exactly one record in an organisation, and a replay is a no-op.

@@ -2,7 +2,7 @@
 
 module LalabasePlus
   # The one place every core hook of the engine is registered
-  # (plus/UPSTREAM_SYNC.md, "Hooks into core behaviour and the web UI").
+  # (docs/UPGRADING.md, "Hooks into core behaviour and the web UI").
   #
   # Every hook listed here has a contract spec that fails when the core thing it
   # attaches to changes:

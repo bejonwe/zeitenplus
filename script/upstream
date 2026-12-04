@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+UPSTREAM_DIR="${ROOT}/upstream"
+UPSTREAM_REPO="${UPSTREAM_REPO:-https://github.com/lalabase/lalabase.git}"
+TAG="${1:-$(tr -d '[:space:]' < "${ROOT}/UPSTREAM_VERSION")}"
+
+if [ -z "${TAG}" ]; then
+  echo "UPSTREAM_VERSION is empty and no tag argument was given." >&2
+  exit 1
+fi
+
+if [ ! -d "${UPSTREAM_DIR}/.git" ]; then
+  rm -rf "${UPSTREAM_DIR}"
+  git clone --depth 1 --branch "${TAG}" "${UPSTREAM_REPO}" "${UPSTREAM_DIR}"
+else
+  git -C "${UPSTREAM_DIR}" fetch --depth 1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
+  git -C "${UPSTREAM_DIR}" checkout --force --detach "refs/tags/${TAG}"
+fi
+
+mkdir -p "${UPSTREAM_DIR}/plus"
+ln -sfn ../../engine "${UPSTREAM_DIR}/plus/engine"
+ln -sfn ../../../overlay/config/initializers/lalabase_plus.rb "${UPSTREAM_DIR}/config/initializers/lalabase_plus.rb"
+ln -sfn ../../../overlay/lib/tasks/lalabase_plus.rake "${UPSTREAM_DIR}/lib/tasks/lalabase_plus.rake"
+
+EXCLUDE_FILE="${UPSTREAM_DIR}/.git/info/exclude"
+mkdir -p "$(dirname "${EXCLUDE_FILE}")"
+touch "${EXCLUDE_FILE}"
+for pattern in \
+  "plus/" \
+  "config/initializers/lalabase_plus.rb" \
+  "lib/tasks/lalabase_plus.rake"; do
+  grep -qxF "${pattern}" "${EXCLUDE_FILE}" || echo "${pattern}" >> "${EXCLUDE_FILE}"
+done
+
+echo "Upstream ${TAG} ready at ${UPSTREAM_DIR} with plus engine and overlay linked."

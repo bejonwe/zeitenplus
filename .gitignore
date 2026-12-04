@@ -1,0 +1,6 @@
+upstream/
+.env
+tmp/
+log/
+coverage/
+.DS_Store
