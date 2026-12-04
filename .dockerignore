@@ -1,0 +1,12 @@
+.git
+.github
+upstream
+dev
+docs
+script
+engine/spec
+README.md
+AGENTS.md
+compose*.yml
+.env*
+UPSTREAM_VERSION

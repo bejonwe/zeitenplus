@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  engine-and-guards:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: lalabase_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      redis:
+        image: valkey/valkey:8-alpine
+        ports:
+          - 6379:6379
+
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/lalabase_test
+      REDIS_URL: redis://localhost:6379/0
+      DISABLE_EMAIL_NOTIFICATIONS: '1'
+      SELENIUM_REMOTE_URL: ''
+      DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL: 'true'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Prepare upstream checkout and links
+        run: ./script/upstream
+
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
+        with:
+          working-directory: upstream
+          bundler-cache: true
+
+      - name: Set up Node for browser assets
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: upstream/package-lock.json
+
+      - name: Install browser assets
+        working-directory: upstream
+        run: npm ci --ignore-scripts && npm run copy:fonts
+
+      - name: Install libvips and ImageMagick
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/google-chrome.*
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libvips-dev imagemagick
+
+      - name: Prepare database and Tailwind CSS
+        working-directory: upstream
+        run: |
+          bin/rails db:schema:load
+          bin/rails lalabase_plus:db:migrate
+          bin/rails tailwindcss:build
+
+      - name: Engine specs
+        working-directory: upstream
+        run: bundle exec rspec plus/engine/spec
+
+      - name: RuboCop
+        working-directory: upstream
+        run: bundle exec rubocop plus/engine config/initializers/lalabase_plus.rb lib/tasks/lalabase_plus.rake
+
+      - name: Upstream guard specs
+        working-directory: upstream
+        run: ../script/guards
+
+      - name: Verify upstream schema stays untouched
+        working-directory: upstream
+        run: git diff --exit-code db/schema.rb
+
+  docker-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build and boot derived Docker image
+        run: ./script/docker_check
+
+  publish:
+    needs: [engine-and-guards, docker-check]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compute image metadata
+        run: |
+          UPSTREAM_TAG="$(tr -d '[:space:]' < UPSTREAM_VERSION)"
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          IMAGE_NAME="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          echo "UPSTREAM_TAG=${UPSTREAM_TAG}" >> "${GITHUB_ENV}"
+          echo "SHORT_SHA=${SHORT_SHA}" >> "${GITHUB_ENV}"
+          echo "IMAGE_NAME=${IMAGE_NAME}" >> "${GITHUB_ENV}"
+
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: LALABASE_TAG=${{ env.UPSTREAM_TAG }}
+          tags: |
+            ${{ env.IMAGE_NAME }}:${{ env.UPSTREAM_TAG }}-${{ env.SHORT_SHA }}
+            ${{ env.IMAGE_NAME }}:${{ env.UPSTREAM_TAG }}
+            ${{ env.IMAGE_NAME }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.title=Lalabase Plus
+            org.opencontainers.image.licenses=AGPL-3.0-only
+            org.opencontainers.image.version=${{ env.UPSTREAM_TAG }}-${{ env.SHORT_SHA }}
+            org.opencontainers.image.revision=${{ github.sha }}

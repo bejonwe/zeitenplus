@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module LalabasePlus
-  # Tier A hook (plus/UPSTREAM_SYNC.md): every write that goes through
+  # Tier A hook (docs/UPGRADING.md): every write that goes through
   # `TimeSession#save` — the web form through `Actors::SaveTimeSession`, the
   # REST and MCP booking rules, billing-group updates — keeps the sidecar span
   # consistent. `after_save` rather than `after_commit`, so the span change is

@@ -18,13 +18,35 @@ module LalabasePlus
 
       add_autoload_paths(engine)
       add_eager_load_paths(engine)
-      add_migration_path(app, engine)
       add_locales(engine)
       add_view_paths(engine)
       add_javascript(app, engine)
       mount_after_initialize(app, engine)
       install_hooks(app)
       true
+    end
+
+    # The engine's `db/migrate` directory is intentionally NOT appended to
+    # `app.config.paths['db/migrate']`. On a fresh database, `db:prepare` loads
+    # upstream's `db/schema.rb` and runs `assume_migrated_upto_version` over
+    # every registered migration path, which would mark older `plus_*`
+    # timestamps as run without creating their tables once an upstream release
+    # carries a newer schema version. Engine migrations run through their own
+    # MigrationContext via `bin/rails lalabase_plus:db:migrate` instead.
+    def self.migration_paths(engine = LalabasePlus::Engine)
+      [engine.root.join('db/migrate').to_s]
+    end
+
+    def self.migration_context(pool = ActiveRecord::Base.connection_pool)
+      ActiveRecord::MigrationContext.new(
+        migration_paths,
+        pool.schema_migration,
+        pool.internal_metadata
+      )
+    end
+
+    def self.migrate!(pool = ActiveRecord::Base.connection_pool)
+      migration_context(pool).migrate
     end
 
     def self.add_autoload_paths(engine)
@@ -38,11 +60,6 @@ module LalabasePlus
     def self.add_eager_load_paths(engine)
       dirs = AUTOLOAD_DIRS.map { |dir| engine.root.join(dir).to_s }.select { |dir| File.directory?(dir) }
       dirs.each { |dir| ActiveSupport::Dependencies._eager_load_paths << dir }
-    end
-
-    def self.add_migration_path(app, engine)
-      path = engine.root.join('db/migrate').to_s
-      app.config.paths['db/migrate'] << path unless app.config.paths['db/migrate'].include?(path)
     end
 
     def self.add_locales(engine)
@@ -95,21 +112,25 @@ module LalabasePlus
     end
 
     # The engine's routes file is not in the app's routes reloader (the engine's
-    # :add_routing_paths never ran), so it is drawn once here.
+    # :add_routing_paths never ran), so it is loaded via `load` each time routes
+    # are drawn or reloaded.
     def self.load_routes(engine)
-      require engine.root.join('config/routes.rb').to_s
+      load engine.root.join('config/routes.rb').to_s
     end
 
-    # The engine's routes file is not in the app's routes reloader (the engine's
-    # :add_routing_paths never ran), so it is drawn here. Also after_initialize:
-    # drawing a route set finalizes it, and Devise's finalize hook needs the
-    # Warden configuration its own after_initialize block builds.
+    # Defer drawing engine routes until Rails draws application routes. Calling
+    # `Engine.routes.draw` eagerly during `after_initialize` triggers Devise's
+    # `RouteSet#finalize!` before `config/routes.rb` populates `Devise.mappings`,
+    # skipping Devise's `:user` Warden session serializers in lazy-route
+    # environments (test/development). Registering on `app.routes.prepend` and
+    # `app.routes.append` keeps `/api/plus` mounted ahead of catch-alls and draws
+    # the engine's routes after `devise_for :users`.
     def self.mount_after_initialize(app, engine)
-      app.config.after_initialize do |application|
-        load_routes(engine)
-        application.routes.prepend do
-          mount engine => '/api/plus', as: :lalabase_plus
-        end
+      app.routes.prepend do
+        mount engine => '/api/plus', as: :lalabase_plus
+      end
+      app.routes.append do
+        LalabasePlus::Boot.load_routes(engine)
       end
     end
 
