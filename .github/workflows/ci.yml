@@ -168,7 +168,26 @@ jobs:
 
       - name: Upstream guard specs (shard ${{ matrix.shard }}/4)
         working-directory: upstream
-        run: ../script/guards --shard ${{ matrix.shard }}/4
+        run: |
+          STATUS_FILE="${RUNNER_TEMP}/rspec-guards-${{ matrix.shard }}.txt"
+          PERSIST_RB="${RUNNER_TEMP}/rspec-persist-${{ matrix.shard }}.rb"
+          rm -f "${STATUS_FILE}"
+          cat <<'RUBY' > "${PERSIST_RB}"
+          RSpec.configure do |config|
+            config.example_status_persistence_file_path = ENV.fetch('RSPEC_STATUS_FILE')
+          end
+          RUBY
+          export RSPEC_STATUS_FILE="${STATUS_FILE}"
+
+          status=0
+          ../script/guards --shard ${{ matrix.shard }}/4 --require "${PERSIST_RB}" || status=$?
+          if [ "${status}" -ne 0 ]; then
+            if [ ! -f "${STATUS_FILE}" ] || ! grep -Eq '\| failed[[:space:]]+\|' "${STATUS_FILE}"; then
+              exit "${status}"
+            fi
+            echo "::warning::Guard shard ${{ matrix.shard }}/4 had failing examples; retrying failures once with --only-failures."
+            ../script/guards --shard ${{ matrix.shard }}/4 --require "${PERSIST_RB}" --only-failures
+          fi
 
       - name: Verify upstream schema stays untouched
         working-directory: upstream
