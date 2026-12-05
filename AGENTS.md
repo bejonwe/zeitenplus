@@ -28,11 +28,9 @@ committed here; `./script/upstream` checks out the tag in `UPSTREAM_VERSION` int
 ## Verification before committing
 
 ```sh
-docker compose -f dev/docker-compose.test.yml run --rm test bash -lc '
-  bundle exec rspec plus/engine/spec &&
-  bundle exec rubocop plus/engine config/initializers/zeitenplus.rb lib/tasks/zeitenplus.rake &&
-  ../script/guards &&
-  git diff --exit-code db/schema.rb
-'
-./script/docker_check
+./script/gate
 ```
+
+Use `./script/test <spec_path>` for fast targeted RSpec runs (SimpleCov off by default; set
+`COVERAGE=1` to generate coverage). Run `./script/gate --full-guards` (or `../script/guards --full`
+inside the test container) when bumping `UPSTREAM_VERSION`.

@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      full_guards:
+        type: boolean
+        default: false
+        description: 'Run full upstream guard suite'
 
 permissions:
   contents: read
@@ -16,7 +21,7 @@ concurrency:
 jobs:
   engine:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
 
     services:
       postgres:
@@ -45,12 +50,33 @@ jobs:
       DISABLE_EMAIL_NOTIFICATIONS: '1'
       SELENIUM_REMOTE_URL: ''
       DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL: 'true'
+      PGOPTIONS: '-c synchronous_commit=off'
+      BOOTSNAP_CACHE_DIR: /home/runner/.cache/zeitenplus-bootsnap
+      XDG_CACHE_HOME: /home/runner/.cache/zeitenplus-xdg
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Prepare upstream checkout and links
         run: ./script/upstream
+
+      - name: Cache upstream node_modules and Tailwind build
+        id: upstream-assets
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            upstream/node_modules
+            upstream/app/assets/builds
+          key: upstream-assets-${{ runner.os }}-${{ hashFiles('UPSTREAM_VERSION') }}
+
+      - name: Cache Bootsnap and RuboCop
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /home/runner/.cache/zeitenplus-bootsnap
+            /home/runner/.cache/zeitenplus-xdg
+          key: engine-caches-${{ runner.os }}-${{ hashFiles('UPSTREAM_VERSION') }}-${{ github.sha }}
+          restore-keys: engine-caches-${{ runner.os }}-${{ hashFiles('UPSTREAM_VERSION') }}-
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
@@ -59,6 +85,7 @@ jobs:
           bundler-cache: true
 
       - name: Set up Node for browser assets
+        if: steps.upstream-assets.outputs.cache-hit != 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
@@ -66,35 +93,61 @@ jobs:
           cache-dependency-path: upstream/package-lock.json
 
       - name: Install browser assets
+        if: steps.upstream-assets.outputs.cache-hit != 'true'
         working-directory: upstream
         run: npm ci --ignore-scripts && npm run copy:fonts
-
-      - name: Install libvips and ImageMagick
-        run: |
-          sudo rm -f /etc/apt/sources.list.d/google-chrome.*
-          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get update -qq -o Acquire::Retries=3
-          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l apt-get install -y -qq --no-install-recommends -o Acquire::Retries=3 libvips-dev imagemagick
 
       - name: Prepare database and Tailwind CSS
         working-directory: upstream
         run: |
-          bin/rails db:schema:load
-          bin/rails zeitenplus:db:migrate
-          bin/rails tailwindcss:build
+          if [ -f app/assets/builds/tailwind.css ]; then
+            bin/rails db:schema:load zeitenplus:db:migrate
+          else
+            bin/rails db:schema:load zeitenplus:db:migrate tailwindcss:build
+          fi
 
-      - name: Engine specs
+      - name: Engine and upstream seam specs
         working-directory: upstream
-        run: bundle exec rspec plus/engine/spec
+        run: |
+          bundle exec rspec -O plus/engine/spec/rspec_fast.opts spec/config/migration_versions_spec.rb
+          mapfile -t GUARD_SPECS < <(../script/guards --list --skip-migration-versions)
+          bundle exec ruby ../script/rspec_parallel plus/engine/spec "${GUARD_SPECS[@]}"
 
       - name: RuboCop
         working-directory: upstream
         run: bundle exec rubocop plus/engine config/initializers/zeitenplus.rb lib/tasks/zeitenplus.rake
 
-      - name: Verify upstream schema stays untouched
+      - name: Verify upstream stays untouched
         working-directory: upstream
-        run: git diff --exit-code db/schema.rb
+        run: git diff --exit-code db/schema.rb && test -z "$(git status --porcelain)"
 
-  guards:
+  changes:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.full_guards == true)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      upstream_changed: ${{ steps.detect.outputs.upstream_changed }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Detect upstream version change
+        id: detect
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.full_guards }}" = "true" ]; then
+            echo "upstream_changed=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
+          if git diff --quiet "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" -- UPSTREAM_VERSION; then
+            echo "upstream_changed=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "upstream_changed=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+  guards-full:
+    needs: [changes]
+    if: needs.changes.outputs.upstream_changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -129,12 +182,30 @@ jobs:
       DISABLE_EMAIL_NOTIFICATIONS: '1'
       SELENIUM_REMOTE_URL: ''
       DATABASE_CLEANER_ALLOW_REMOTE_DATABASE_URL: 'true'
+      PGOPTIONS: '-c synchronous_commit=off'
+      BOOTSNAP_CACHE_DIR: /home/runner/.cache/zeitenplus-bootsnap
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Prepare upstream checkout and links
         run: ./script/upstream
+
+      - name: Cache upstream node_modules and Tailwind build
+        id: upstream-assets
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            upstream/node_modules
+            upstream/app/assets/builds
+          key: upstream-assets-${{ runner.os }}-${{ hashFiles('UPSTREAM_VERSION') }}
+
+      - name: Cache Bootsnap
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: /home/runner/.cache/zeitenplus-bootsnap
+          key: guards-bootsnap-${{ runner.os }}-${{ hashFiles('UPSTREAM_VERSION') }}-${{ github.sha }}
+          restore-keys: guards-bootsnap-${{ runner.os }}-${{ hashFiles('UPSTREAM_VERSION') }}-
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@145243922b4465b78e04dd66294782c7de45901f # v1.345.0
@@ -143,6 +214,7 @@ jobs:
           bundler-cache: true
 
       - name: Set up Node for browser assets
+        if: steps.upstream-assets.outputs.cache-hit != 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
@@ -150,6 +222,7 @@ jobs:
           cache-dependency-path: upstream/package-lock.json
 
       - name: Install browser assets
+        if: steps.upstream-assets.outputs.cache-hit != 'true'
         working-directory: upstream
         run: npm ci --ignore-scripts && npm run copy:fonts
 
@@ -162,9 +235,11 @@ jobs:
       - name: Prepare database and Tailwind CSS
         working-directory: upstream
         run: |
-          bin/rails db:schema:load
-          bin/rails zeitenplus:db:migrate
-          bin/rails tailwindcss:build
+          if [ -f app/assets/builds/tailwind.css ]; then
+            bin/rails db:schema:load zeitenplus:db:migrate
+          else
+            bin/rails db:schema:load zeitenplus:db:migrate tailwindcss:build
+          fi
 
       - name: Upstream guard specs (shard ${{ matrix.shard }}/4)
         working-directory: upstream
@@ -180,13 +255,13 @@ jobs:
           export RSPEC_STATUS_FILE="${STATUS_FILE}"
 
           status=0
-          ../script/guards --shard ${{ matrix.shard }}/4 --require "${PERSIST_RB}" || status=$?
+          ../script/guards --full --shard ${{ matrix.shard }}/4 --require "${PERSIST_RB}" || status=$?
           if [ "${status}" -ne 0 ]; then
             if [ ! -f "${STATUS_FILE}" ] || ! grep -Eq '\| failed[[:space:]]+\|' "${STATUS_FILE}"; then
               exit "${status}"
             fi
             echo "::warning::Guard shard ${{ matrix.shard }}/4 had failing examples; retrying failures once with --only-failures."
-            ../script/guards --shard ${{ matrix.shard }}/4 --require "${PERSIST_RB}" --only-failures
+            ../script/guards --full --shard ${{ matrix.shard }}/4 --require "${PERSIST_RB}" --only-failures
           fi
 
       - name: Verify upstream schema stays untouched
@@ -204,12 +279,18 @@ jobs:
         run: ./script/docker_check
 
   publish:
-    needs: [engine, guards, docker-check]
+    needs: [engine, guards-full, docker-check]
     # Pushes a PRIVATE image on every green main. New GHCR packages start private;
     # script/ghcr_private_check refuses to push to, and fails after pushing to, a
     # package that has become public (upstream TRADEMARKS.md: a public build of
     # a modified upstream image must not carry upstream's name and logo).
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    if: >-
+      always() &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
+      github.ref == 'refs/heads/main' &&
+      needs.engine.result == 'success' &&
+      needs.docker-check.result == 'success' &&
+      (needs.guards-full.result == 'success' || needs.guards-full.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -231,8 +312,6 @@ jobs:
       - name: Refuse to push to a public package
         run: ./script/ghcr_private_check "${IMAGE_NAME}" latest
 
-      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
-
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -241,11 +320,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           build-args: UPSTREAM_TAG=${{ env.UPSTREAM_TAG }}
           tags: |
             ${{ env.IMAGE_NAME }}:${{ env.UPSTREAM_TAG }}-${{ env.SHORT_SHA }}

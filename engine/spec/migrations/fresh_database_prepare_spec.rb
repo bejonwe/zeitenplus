@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative '../engine_helper'
+require 'json'
 require 'open3'
 require 'tmpdir'
 require 'uri'
@@ -16,8 +17,8 @@ require 'uri'
 # Keeping the engine's migrations in their own MigrationContext and running them
 # via `zeitenplus:db:migrate` (and enhancing `db:prepare`) keeps both fresh
 # installs and existing production databases working.
-RSpec.describe 'fresh database migration isolation', :real_transactions do
-  let(:plus_tables) do
+RSpec.describe 'fresh database migration isolation' do
+  def plus_tables
     %w[
       plus_token_permissions
       plus_external_refs
@@ -26,26 +27,13 @@ RSpec.describe 'fresh database migration isolation', :real_transactions do
     ]
   end
 
-  let(:plus_versions) do
+  def plus_versions
     %w[
       20261203120000
       20261203120100
       20261203120200
       20261203130000
     ]
-  end
-
-  let(:temp_db_name) { "zeitenplus_prepare_spec_#{Process.pid}" }
-  let(:temp_dir) { Dir.mktmpdir('zeitenplus_schema') }
-  let(:temp_db_url) { database_url_for(temp_db_name) }
-
-  before do
-    recreate_temp_database!
-  end
-
-  after do
-    drop_temp_database!
-    FileUtils.rm_rf(temp_dir)
   end
 
   def database_url_for(db_name)
@@ -65,17 +53,33 @@ RSpec.describe 'fresh database migration isolation', :real_transactions do
     "postgresql://#{auth}@#{host}:#{port}/#{db_name}"
   end
 
-  def recreate_temp_database!
-    drop_temp_database!
-    ActiveRecord::Base.connection.execute("CREATE DATABASE \"#{temp_db_name}\"")
+  def with_admin_connection
+    conn = begin
+      PG.connect(database_url_for('postgres'))
+    rescue PG::Error
+      PG.connect(ENV['DATABASE_URL'].presence || database_url_for('zeitenplus_test'))
+    end
+    yield conn
+  ensure
+    conn&.close
   end
 
-  def drop_temp_database!
-    ActiveRecord::Base.connection.execute("DROP DATABASE IF EXISTS \"#{temp_db_name}\" WITH (FORCE)")
+  def recreate_temp_database!(db_name)
+    drop_temp_database!(db_name)
+    with_admin_connection do |conn|
+      conn.exec("CREATE DATABASE #{PG::Connection.quote_ident(db_name)}")
+    end
   end
 
-  def write_future_schema!
-    schema_path = File.join(temp_dir, 'schema.rb')
+  def drop_temp_database!(db_name)
+    with_admin_connection do |conn|
+      conn.exec('SET client_min_messages TO warning')
+      conn.exec("DROP DATABASE IF EXISTS #{PG::Connection.quote_ident(db_name)} WITH (FORCE)")
+    end
+  end
+
+  def write_future_schema!(dir)
+    schema_path = File.join(dir, 'schema.rb')
     content = File.read(Rails.root.join('db/schema.rb'))
     rewritten = content.sub(/define\(version:\s*[\d_]+\)/, 'define(version: 2099_01_01_000000)')
     raise 'Could not rewrite schema version' unless rewritten.include?('2099_01_01_000000')
@@ -84,19 +88,8 @@ RSpec.describe 'fresh database migration isolation', :real_transactions do
     schema_path
   end
 
-  def run_rails!(args, env_overrides = {})
-    env = {
-      'DATABASE_URL' => temp_db_url,
-      'RAILS_ENV' => 'test'
-    }.merge(env_overrides)
-    output, status = Open3.capture2e(env, 'bundle', 'exec', 'rails', *args, chdir: Rails.root.to_s)
-    raise "rails #{args.join(' ')} failed (exit #{status.exitstatus}):\n#{output}" unless status.success?
-
-    output
-  end
-
-  def inspect_temp_db
-    conn = PG.connect(temp_db_url)
+  def inspect_db(db_url)
+    conn = PG.connect(db_url)
     tables = conn.exec_params(
       'SELECT table_name FROM information_schema.tables WHERE table_schema = $1',
       ['public']
@@ -107,39 +100,115 @@ RSpec.describe 'fresh database migration isolation', :real_transactions do
     conn&.close
   end
 
+  def run_manual_migration_sequence!(db_url, schema_path)
+    script = <<~'RUBY'
+      require 'json'
+      require 'pg'
+
+      original_stdout = $stdout
+      $stdout = $stderr
+
+      require './config/environment'
+      Rails.application.load_tasks
+      ActiveRecord::Migration.verbose = false
+
+      plus_tables = ENV.fetch('PLUS_TABLES').split(',')
+
+      snapshot = lambda do
+        conn = PG.connect(ENV.fetch('DATABASE_URL'))
+        begin
+          tables = conn.exec_params(
+            'SELECT table_name FROM information_schema.tables WHERE table_schema = $1',
+            ['public']
+          ).column_values(0)
+          versions = conn.exec('SELECT version FROM schema_migrations').column_values(0).map(&:to_s)
+          { tables: plus_tables & tables, versions: versions }
+        ensure
+          conn.close
+        end
+      end
+
+      Rake::Task['db:schema:load'].invoke
+      after_load = snapshot.call
+
+      Rake::Task['zeitenplus:db:migrate'].invoke
+      after_migrate = snapshot.call
+
+      Rake::Task['zeitenplus:db:migrate'].reenable
+      Rake::Task['zeitenplus:db:migrate'].invoke
+      after_second = snapshot.call
+
+      $stdout = original_stdout
+      puts JSON.generate(
+        after_load: after_load,
+        after_migrate: after_migrate,
+        after_second: after_second
+      )
+    RUBY
+
+    env = {
+      'DATABASE_URL' => db_url,
+      'RAILS_ENV' => 'test',
+      'SCHEMA' => schema_path,
+      'PLUS_TABLES' => plus_tables.join(',')
+    }
+    stdout, stderr, status = Open3.capture3(env, 'bundle', 'exec', 'ruby', '-e', script, chdir: Rails.root.to_s)
+    raise "manual migration sequence failed (exit #{status.exitstatus}):\n#{stderr}\n#{stdout}" unless status.success?
+
+    JSON.parse(stdout, symbolize_names: true)
+  end
+
+  def run_db_prepare!(db_url, schema_path)
+    env = {
+      'DATABASE_URL' => db_url,
+      'RAILS_ENV' => 'test',
+      'SCHEMA' => schema_path
+    }
+    output, status = Open3.capture2e(env, 'bundle', 'exec', 'rails', 'db:prepare', chdir: Rails.root.to_s)
+    raise "rails db:prepare failed (exit #{status.exitstatus}):\n#{output}" unless status.success?
+
+    output
+  end
+
+  before(:context) do
+    @temp_dir = Dir.mktmpdir('zeitenplus_schema')
+    @manual_db_name = "zeitenplus_prepare_manual_#{Process.pid}"
+    @auto_db_name = "zeitenplus_prepare_auto_#{Process.pid}"
+    @manual_db_url = database_url_for(@manual_db_name)
+    @auto_db_url = database_url_for(@auto_db_name)
+
+    schema_path = write_future_schema!(@temp_dir)
+    recreate_temp_database!(@manual_db_name)
+    recreate_temp_database!(@auto_db_name)
+
+    manual_thread = Thread.new { run_manual_migration_sequence!(@manual_db_url, schema_path) }
+    auto_thread = Thread.new { run_db_prepare!(@auto_db_url, schema_path) }
+    @manual_results = manual_thread.value
+    auto_thread.value
+    @after_prepare = inspect_db(@auto_db_url)
+  end
+
+  after(:context) do
+    drop_temp_database!(@manual_db_name) if @manual_db_name
+    drop_temp_database!(@auto_db_name) if @auto_db_name
+    FileUtils.rm_rf(@temp_dir) if @temp_dir
+  end
+
   it 'does not let a newer upstream schema skip plus migrations, and creates plus tables via zeitenplus:db:migrate' do
-    schema_path = write_future_schema!
+    expect(@manual_results.dig(:after_load, :tables)).to be_empty
+    expect(@manual_results.dig(:after_load, :versions) & plus_versions).to be_empty
 
-    run_rails!(%w[db:schema:load], 'SCHEMA' => schema_path)
-    after_load = inspect_temp_db
-    expect(after_load[:tables]).to be_empty
-    expect(after_load[:versions] & plus_versions).to be_empty
-
-    run_rails!(%w[zeitenplus:db:migrate])
-    after_migrate = inspect_temp_db
-    expect(after_migrate[:tables]).to match_array(plus_tables)
-    expect(after_migrate[:versions]).to include(*plus_versions)
+    expect(@manual_results.dig(:after_migrate, :tables)).to match_array(plus_tables)
+    expect(@manual_results.dig(:after_migrate, :versions)).to include(*plus_versions)
   end
 
   it 'is idempotent when plus migrations are already recorded in schema_migrations (existing production DB)' do
-    schema_path = write_future_schema!
-    run_rails!(%w[db:schema:load], 'SCHEMA' => schema_path)
-    run_rails!(%w[zeitenplus:db:migrate])
-
-    expect { run_rails!(%w[zeitenplus:db:migrate]) }.not_to raise_error
-
-    after_second = inspect_temp_db
-    expect(after_second[:tables]).to match_array(plus_tables)
-    expect(after_second[:versions]).to include(*plus_versions)
+    expect(@manual_results.dig(:after_second, :tables)).to match_array(plus_tables)
+    expect(@manual_results.dig(:after_second, :versions)).to include(*plus_versions)
   end
 
   it 'runs plus migrations automatically during db:prepare on an empty database, even with a newer upstream schema' do
-    schema_path = write_future_schema!
-
-    run_rails!(%w[db:prepare], 'SCHEMA' => schema_path)
-
-    after_prepare = inspect_temp_db
-    expect(after_prepare[:tables]).to match_array(plus_tables)
-    expect(after_prepare[:versions]).to include(*plus_versions)
+    expect(@after_prepare[:tables]).to match_array(plus_tables)
+    expect(@after_prepare[:versions]).to include(*plus_versions)
   end
 end

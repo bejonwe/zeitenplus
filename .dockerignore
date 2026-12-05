@@ -5,8 +5,10 @@ dev
 docs
 script
 engine/spec
+engine/*.md
 README.md
 AGENTS.md
+LICENSE
 compose*.yml
 .env*
 UPSTREAM_VERSION

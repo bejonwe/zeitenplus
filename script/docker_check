@@ -55,16 +55,19 @@ ENC_SALT="$(openssl rand -hex 32)"
 cat > "${TMP_DIR}/compose.yml" <<EOF
 services:
   db:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:pg16
+    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    tmpfs:
+      - /var/lib/postgresql/data
     environment:
       POSTGRES_DB: zeitenplus
       POSTGRES_USER: zeitenplus
       POSTGRES_PASSWORD: ${PG_PASS}
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U zeitenplus -d zeitenplus"]
-      interval: 3s
-      timeout: 5s
-      retries: 20
+      interval: 1s
+      timeout: 3s
+      retries: 30
 
   redis:
     image: valkey/valkey:8-alpine
@@ -88,10 +91,10 @@ services:
       RAILS_MAX_THREADS: "3"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:3000/up"]
-      interval: 5s
-      timeout: 5s
-      retries: 24
-      start_period: 60s
+      interval: 1s
+      timeout: 3s
+      retries: 60
+      start_period: 30s
     depends_on:
       db:
         condition: service_healthy
@@ -116,12 +119,10 @@ test "${me_code}" = "401" || { echo "Expected 401 for unauthenticated /api/plus/
 echo "Checking explicit idempotent migration task and plus_* tables..."
 docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T web ./bin/rails zeitenplus:db:migrate
 
-for table in plus_token_permissions plus_external_refs plus_email_routing_rules plus_time_session_spans; do
-  found="$(docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T db \
-    psql -U zeitenplus -d zeitenplus -tAc \
-    "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = '${table}'")"
-  test "${found}" = "1" || { echo "Missing table ${table}" >&2; exit 1; }
-done
+found_count="$(docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T db \
+  psql -U zeitenplus -d zeitenplus -tAc \
+  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('plus_token_permissions', 'plus_external_refs', 'plus_email_routing_rules', 'plus_time_session_spans')" | tr -d '[:space:]')"
+test "${found_count}" = "4" || { echo "Expected 4 plus_* tables, found ${found_count}" >&2; exit 1; }
 
 echo "Checking precompiled Stimulus assets, worklog stylesheet, and asset host hygiene..."
 docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T web bash -lc '

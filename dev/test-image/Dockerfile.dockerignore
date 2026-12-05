@@ -1,3 +1,5 @@
 *
 !upstream/Gemfile
 !upstream/Gemfile.lock
+!upstream/package.json
+!upstream/package-lock.json

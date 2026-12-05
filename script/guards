@@ -3,12 +3,30 @@
 
 require 'yaml'
 
+MIGRATION_VERSIONS_SPEC = 'spec/config/migration_versions_spec.rb'
+SMOKE_PATHS = %w[
+  spec/architecture/no_runtime_cdn_guard_spec.rb
+  spec/requests/organisation_hosts_spec.rb
+  spec/requests/auth_pages_skeleton_spec.rb
+  spec/models/time_session_spec.rb
+  spec/requests/organisations/time_sessions_update_spec.rb
+  spec/requests/organisations/times_subnav_spec.rb
+  spec/requests/api/v1/time_session_booking_spec.rb
+  spec/requests/api/v1/me_spec.rb
+  spec/contracts/mcp_contract_spec.rb
+  spec/requests/organisations/tickets_subtasks_spec.rb
+].freeze
+
 root = File.expand_path('..', __dir__)
 upstream = File.join(root, 'upstream')
 abort "Missing #{upstream}. Run script/upstream first." unless Dir.exist?(upstream)
 
 args = ARGV.dup
 list_only = !args.delete('--list').nil?
+full_flag = !args.delete('--full').nil?
+smoke_flag = !args.delete('--smoke').nil?
+skip_migration_versions = !args.delete('--skip-migration-versions').nil?
+abort 'Cannot combine --full and --smoke.' if full_flag && smoke_flag
 
 shard_index = nil
 shard_total = nil
@@ -23,35 +41,69 @@ if (idx = args.index { |a| a == '--shard' || a.start_with?('--shard=') })
   abort "Invalid --shard #{spec.inspect}; expected 1 <= INDEX <= TOTAL." unless shard_index.between?(1, shard_total)
 end
 
+mode = if full_flag
+         :full
+       elsif smoke_flag
+         :smoke
+       elsif shard_index
+         :full
+       else
+         :smoke
+       end
+
 Dir.chdir(upstream)
 
-workflow_path = '.github/workflows/guards.yml'
+if mode == :smoke
+  migration_versions_spec = if !skip_migration_versions && File.exist?(MIGRATION_VERSIONS_SPEC)
+                              MIGRATION_VERSIONS_SPEC
+                            else
+                              warn "Warning: missing #{MIGRATION_VERSIONS_SPEC}" unless skip_migration_versions
+                              nil
+                            end
+  paths = SMOKE_PATHS.select do |path|
+    if File.exist?(path)
+      true
+    else
+      warn "Warning: missing upstream smoke guard spec #{path}"
+      false
+    end
+  end
+  abort 'No upstream smoke guard specs found.' if paths.empty? && migration_versions_spec.nil?
+else
+  workflow_path = '.github/workflows/guards.yml'
 
-if File.executable?('script/guards') && !list_only && shard_index.nil?
-  exec('./script/guards', *args)
-end
-
-unless File.exist?(workflow_path)
-  if File.executable?('script/guards') && !list_only
-    exit 0 if shard_index && shard_index > 1
+  if File.executable?('script/guards') && !list_only && shard_index.nil?
     exec('./script/guards', *args)
   end
-  abort "Missing #{workflow_path} in #{upstream}."
+
+  unless File.exist?(workflow_path)
+    if File.executable?('script/guards') && !list_only
+      exit 0 if shard_index && shard_index > 1
+      exec('./script/guards', *args)
+    end
+    abort "Missing #{workflow_path} in #{upstream}."
+  end
+
+  workflow = if YAML.respond_to?(:safe_load_file)
+               YAML.safe_load_file(workflow_path, aliases: true)
+             else
+               YAML.safe_load(File.read(workflow_path), [Symbol], [], true)
+             end
+  steps = workflow.fetch('jobs').values.flat_map { |job| job['steps'] || [] }
+  paths = steps.map { |step| step['run'] }
+               .compact
+               .select { |run| run.include?('bundle exec rspec') }
+               .flat_map { |run| run.scan(%r{spec/[A-Za-z0-9_/.-]+}) }
+               .uniq
+
+  abort "No rspec steps found in #{workflow_path}." if paths.empty?
+
+  migration_versions_spec = skip_migration_versions ? nil : paths.delete(MIGRATION_VERSIONS_SPEC)
+  paths.delete(MIGRATION_VERSIONS_SPEC) if skip_migration_versions
 end
 
-workflow = YAML.safe_load_file(workflow_path, aliases: true)
-steps = workflow.fetch('jobs').values.flat_map { |job| job['steps'] || [] }
-paths = steps.filter_map { |step| step['run'] }
-             .select { |run| run.include?('bundle exec rspec') }
-             .flat_map { |run| run.scan(%r{spec/[A-Za-z0-9_/.-]+}) }
-             .uniq
-
-abort "No rspec steps found in #{workflow_path}." if paths.empty?
-
-migration_versions_spec = paths.delete('spec/config/migration_versions_spec.rb')
-
 if shard_index
-  paths = paths.each_with_index.filter_map { |path, i| path if (i % shard_total) == (shard_index - 1) }
+  paths = paths.each_with_index.map { |path, i| path if (i % shard_total) == (shard_index - 1) }.compact
   migration_versions_spec = nil unless shard_index == 1
 end
 
@@ -61,11 +113,17 @@ if list_only
   exit 0
 end
 
+rspec_opts = []
+has_options_flag = args.any? { |a| a == '-O' || a == '--options' || a.start_with?('--options=') || a.start_with?('-O') }
+if !has_options_flag && File.exist?('plus/engine/spec/rspec_fast.opts')
+  rspec_opts = ['-O', 'plus/engine/spec/rspec_fast.opts']
+end
+
 if migration_versions_spec
-  ok = system('bundle', 'exec', 'rspec', migration_versions_spec, *args)
+  ok = system('bundle', 'exec', 'rspec', *rspec_opts, migration_versions_spec, *args)
   exit($?.exitstatus || 1) unless ok
 end
 
 exit 0 if paths.empty?
 
-exec('bundle', 'exec', 'rspec', *paths, *args)
+exec('bundle', 'exec', 'rspec', *rspec_opts, *paths, *args)

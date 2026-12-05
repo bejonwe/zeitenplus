@@ -1,9 +1,7 @@
 # Test image for zeitenplus: Ruby 4.0.10 with upstream's gems from ./upstream,
 # PostgreSQL client tools, libvips, ImageMagick and Chromium for system specs.
 #
-#   script/upstream
-#   docker compose -f dev/docker-compose.test.yml build
-#   docker compose -f dev/docker-compose.test.yml run --rm test bundle exec rspec plus/engine/spec
+#   ./script/test
 ARG RUBY_VERSION=4.0.10
 FROM docker.io/library/ruby:${RUBY_VERSION}-slim-trixie
 
@@ -28,5 +26,12 @@ RUN gem install --no-document \
       --with-cflags="$(ruby -e 'print RbConfig::CONFIG["CFLAGS"]') -fpermissive" && \
     bundle install && \
     rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git
+
+COPY upstream/package.json upstream/package-lock.json /opt/upstream-npm/
+RUN npm ci --ignore-scripts --prefix /opt/upstream-npm && \
+    rm -rf ~/.npm
+
+ARG DEPS_SHA=manual
+LABEL io.zeitenplus.deps-sha="${DEPS_SHA}"
 
 CMD ["sleep", "infinity"]

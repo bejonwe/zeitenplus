@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Fast full verification gate for zeitenplus.
+# Prepares the worktree-isolated test environment, then runs:
+#   Track A (one container): migration_versions_spec, plus/engine/spec + upstream
+#                            seam guards, RuboCop, and upstream clean checks
+#   Track B (parallel host): ./script/docker_check (unless --no-docker)
+#
+# Usage:
+#   ./script/gate [--no-docker] [--full-guards]
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${ROOT}"
+
+NO_DOCKER=false
+GUARDS_MODE_ARG=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --no-docker)
+      NO_DOCKER=true
+      ;;
+    --full-guards)
+      GUARDS_MODE_ARG="--full"
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      echo "Usage: ./script/gate [--no-docker] [--full-guards]" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+sha256_stream() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 | awk '{print $1}'
+  else
+    sha256sum | awk '{print $1}'
+  fi
+}
+
+START_EPOCH="$(date +%s)"
+
+"${ROOT}/script/test" --prepare-only
+
+WT_HASH="$(printf '%s' "${ROOT}" | sha256_stream | cut -c1-8)"
+DB_NAME="${ZEITENPLUS_TEST_DB:-zeitenplus_test_${WT_HASH}}"
+REDIS_DB="$(( 1 + (16#${WT_HASH:0:2} % 15) ))"
+DB_URL="postgresql://postgres:postgres@db:5432/${DB_NAME}"
+REDIS_URL="redis://redis:6379/${REDIS_DB}"
+
+DOCKER_PID=""
+DOCKER_LOG=""
+cleanup() {
+  if [ -n "${DOCKER_PID}" ] && kill -0 "${DOCKER_PID}" 2>/dev/null; then
+    kill "${DOCKER_PID}" 2>/dev/null || true
+    wait "${DOCKER_PID}" 2>/dev/null || true
+  fi
+  if [ -n "${DOCKER_LOG}" ] && [ -f "${DOCKER_LOG}" ]; then
+    rm -f "${DOCKER_LOG}"
+  fi
+}
+trap cleanup EXIT INT TERM
+
+if [ "${NO_DOCKER}" != "true" ]; then
+  DOCKER_LOG="$(mktemp)"
+  echo "Starting docker_check in parallel..."
+  "${ROOT}/script/docker_check" > "${DOCKER_LOG}" 2>&1 &
+  DOCKER_PID=$!
+fi
+
+set +e
+docker compose -f dev/docker-compose.test.yml run --rm --no-deps \
+  -e DATABASE_URL="${DB_URL}" \
+  -e REDIS_URL="${REDIS_URL}" \
+  -e GUARDS_MODE_ARG="${GUARDS_MODE_ARG}" \
+  -e RSPEC_WORKERS="${RSPEC_WORKERS:-}" \
+  test bash -lc '
+    set -euo pipefail
+    bundle exec rspec -O plus/engine/spec/rspec_fast.opts spec/config/migration_versions_spec.rb
+    mapfile -t GUARD_SPECS < <(../script/guards ${GUARDS_MODE_ARG} --list --skip-migration-versions)
+    bundle exec ruby ../script/rspec_parallel plus/engine/spec "${GUARD_SPECS[@]}"
+    bundle exec rubocop plus/engine config/initializers/zeitenplus.rb lib/tasks/zeitenplus.rake
+    git diff --exit-code db/schema.rb
+    test -z "$(git status --porcelain)"
+  '
+TRACK_A_STATUS=$?
+set -e
+
+DOCKER_STATUS=0
+if [ -n "${DOCKER_PID}" ]; then
+  if kill -0 "${DOCKER_PID}" 2>/dev/null; then
+    echo "Waiting for docker_check..."
+  fi
+  set +e
+  wait "${DOCKER_PID}"
+  DOCKER_STATUS=$?
+  set -e
+  DOCKER_PID=""
+  if [ "${DOCKER_STATUS}" -ne 0 ]; then
+    echo "::group::docker_check failed (exit ${DOCKER_STATUS})" >&2
+    cat "${DOCKER_LOG}" >&2
+    echo "::endgroup::" >&2
+  else
+    echo "Docker check passed."
+  fi
+fi
+
+ELAPSED="$(( $(date +%s) - START_EPOCH ))"
+if [ "${TRACK_A_STATUS}" -ne 0 ] || [ "${DOCKER_STATUS}" -ne 0 ]; then
+  echo "Gate failed after ${ELAPSED}s (tests/rubocop=${TRACK_A_STATUS}, docker_check=${DOCKER_STATUS})." >&2
+  exit 1
+fi
+
+echo "Gate passed in ${ELAPSED}s."
