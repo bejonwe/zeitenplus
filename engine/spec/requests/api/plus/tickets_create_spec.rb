@@ -50,7 +50,7 @@ RSpec.describe 'POST /api/plus/v1/projects/:project_id/tickets', type: :request 
     ticket = in_org { Ticket.find_by!(project: project, title: 'Login bricht ab') }
     expect(json_body['data']).to eq(
       'id' => ticket.id, 'number' => ticket.number, 'title' => 'Login bricht ab',
-      'status' => 'new',
+      'status' => 'new', 'parent_id' => nil,
       'assignees' => [
         { 'id' => assignee.id, 'name' => assignee.display_name },
         { 'id' => user.id, 'name' => user.display_name }
@@ -136,6 +136,89 @@ RSpec.describe 'POST /api/plus/v1/projects/:project_id/tickets', type: :request 
     in_org { expect(Ticket.count).to eq(0) }
   end
 
+  describe 'sub-tasks (parent_id)' do
+    let!(:parent) { create_plus_ticket(project: project, creator: user, title: 'Parent ticket') }
+
+    it 'creates a sub-task and a nested grandchild and returns parent_id' do
+      post_ticket(body.merge(title: 'Child task', parent_id: parent.id))
+
+      expect(response).to have_http_status(:created)
+      child_id = json_body.dig('data', 'id')
+      expect(json_body.dig('data', 'parent_id')).to eq(parent.id)
+
+      # Two complete creates in one example compare the nested hierarchy; pause
+      # Prosopite across requests (each request runs once on its own).
+      Prosopite.pause do
+        post_ticket({ title: 'Grandchild task', parent_id: child_id })
+      end
+
+      expect(response).to have_http_status(:created)
+      expect(json_body.dig('data', 'parent_id')).to eq(child_id)
+      in_org do
+        expect(Ticket.find(child_id).parent_id).to eq(parent.id)
+        expect(Ticket.find(json_body.dig('data', 'id')).parent_id).to eq(child_id)
+      end
+    end
+
+    it 'refuses a malformed parent_id string or non-scalar value without creating anything' do
+      Prosopite.pause do
+        ['not-a-uuid', ['bad']].each do |bad_parent|
+          post_ticket(body.merge(parent_id: bad_parent))
+
+          expect(response).to have_http_status(:unprocessable_content)
+          expect(json_body['error']).to eq('invalid_input')
+          expect(json_body['code']).to eq('invalid_input')
+        end
+      end
+      in_org do
+        expect(Ticket.count).to eq(1)
+        expect(Tag.count).to eq(0)
+      end
+    end
+
+    it 'refuses missing, foreign-project, foreign-org, and out-of-reach parents identically' do
+      sibling_project = create_plus_project(organisation)
+      sibling_parent = create_plus_ticket(project: sibling_project, creator: user)
+      foreign_project = create_plus_project(other_organisation)
+      foreign_parent = create_plus_ticket(project: foreign_project, creator: create_plus_actor(organisation: other_organisation))
+
+      limited = create_plus_token(user: user, organisation: organisation, read_only: false,
+                                  project_scopes: { organisation => [project] })
+
+      # Multiple independent requests in one example to compare identical bodies.
+      responses = Prosopite.pause do
+        list = [SecureRandom.uuid, sibling_parent.id, foreign_parent.id].map do |parent_id|
+          post_ticket(body.merge(parent_id: parent_id))
+          [response.status, json_body]
+        end
+        post_ticket(body.merge(parent_id: sibling_parent.id), pat: limited)
+        list << [response.status, json_body]
+      end
+
+      expect(responses.uniq.size).to eq(1)
+      expect(responses.first[0]).to eq(422)
+      expect(responses.first[1]).to include(
+        'error' => 'parent_not_found', 'code' => 'refused', 'reason' => 'parent_not_found'
+      )
+      in_org do
+        expect(project.tickets.where.not(id: parent.id)).to be_empty
+        expect(Tag.count).to eq(0)
+      end
+    end
+
+    it 'replays idempotent sub-task creation once for the same Idempotency-Key' do
+      post_ticket(body.merge(parent_id: parent.id), idempotency_key: 'subtask-create-1')
+      first = json_body
+      expect(response).to have_http_status(:created)
+
+      post_ticket(body.merge(parent_id: parent.id), idempotency_key: 'subtask-create-1')
+
+      expect(response).to have_http_status(:created)
+      expect(json_body).to eq(first)
+      in_org { expect(parent.reload.children.count).to eq(1) }
+    end
+  end
+
   describe 'external refs (the email pipeline stores a Message-ID)' do
     it 'stores the refs on the created ticket' do
       post_ticket(body.merge(external_refs: [{ kind: 'email_message_id', value: '<abc@example.org>' }]))
@@ -158,6 +241,18 @@ RSpec.describe 'POST /api/plus/v1/projects/:project_id/tickets', type: :request 
       expect(response).to have_http_status(:created)
       expect(json_body.dig('data', 'id')).to eq(first_id)
       in_org { expect(Ticket.count).to eq(1) }
+    end
+
+    it 'refuses a replay that names another parent than the stored ticket has' do
+      refs = [{ kind: 'email_message_id', value: '<abc@example.org>' }]
+      parent = create_plus_ticket(project: project, creator: user)
+      post_ticket(body.merge(external_refs: refs))
+
+      post_ticket(body.merge(title: 'Zweite Zustellung', parent_id: parent.id, external_refs: refs))
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(json_body['reason']).to eq('parent_mismatch')
+      in_org { expect(project.tickets.count).to eq(2) }
     end
 
     it 'refuses a malformed ref and creates nothing' do
