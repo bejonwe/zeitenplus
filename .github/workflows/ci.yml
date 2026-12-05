@@ -95,7 +95,11 @@ jobs:
       - name: Install browser assets
         if: steps.upstream-assets.outputs.cache-hit != 'true'
         working-directory: upstream
-        run: npm ci --ignore-scripts && npm run copy:fonts
+        # Upstream commits the Bootstrap Icons fonts; copying them from npm rewrites
+        # tracked files, so only copy when they are missing (as script/test does).
+        run: |
+          npm ci --ignore-scripts
+          [ -f public/fonts/bootstrap-icons.woff2 ] || npm run copy:fonts
 
       - name: Prepare database and Tailwind CSS
         working-directory: upstream
@@ -233,7 +237,11 @@ jobs:
       - name: Install browser assets
         if: steps.upstream-assets.outputs.cache-hit != 'true'
         working-directory: upstream
-        run: npm ci --ignore-scripts && npm run copy:fonts
+        # Upstream commits the Bootstrap Icons fonts; copying them from npm rewrites
+        # tracked files, so only copy when they are missing (as script/test does).
+        run: |
+          npm ci --ignore-scripts
+          [ -f public/fonts/bootstrap-icons.woff2 ] || npm run copy:fonts
 
       - name: Install libvips and ImageMagick
         run: |
