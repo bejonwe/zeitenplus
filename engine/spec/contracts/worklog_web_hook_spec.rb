@@ -35,8 +35,40 @@ RSpec.describe 'Zeiten+ worklog upstream contracts' do
       expect(params).to include(%i[req user], %i[req organisation], %i[key action], %i[key area])
     end
 
-    it 'keeps user timezone lookup via User#time_zone' do
+    it 'keeps user timezone lookup via User#time_zone returning an IANA-backed zone' do
       expect(User.instance_methods).to include(:time_zone)
+      expect(User.new.time_zone).to respond_to(:tzinfo)
+      expect(User.new.time_zone.tzinfo).to respond_to(:name)
+    end
+
+    it 'formats durations through TimeSession.format_duration(minutes) as HH:MM' do
+      expect(TimeSession.method(:format_duration).parameters).to eq([%i[req minutes]])
+      expect(TimeSession.format_duration(0)).to eq('00:00')
+      expect(TimeSession.format_duration(605)).to eq('10:05')
+    end
+
+    it 'parses anchor dates through TimeSessions::DateBound.call(value:) into ISO strings or nil' do
+      expect(TimeSessions::DateBound.method(:call).parameters).to eq([%i[keyreq value]])
+      expect(TimeSessions::DateBound.call(value: '2026-12-03')).to eq('2026-12-03')
+      expect(TimeSessions::DateBound.call(value: 'not-a-date')).to be_nil
+    end
+
+    it 'gates the billings tab on TimeSessionGroupPolicy#index?, as core TIMES_TABS does' do
+      expect(TimeSessionGroupPolicy.instance_methods).to include(:index?)
+      billings = NavigationHelper::TIMES_TABS.find { |tab| tab[:key] == :billings }
+      expect(billings).to include(
+        label_key: 'navigation.times_tabs.billings',
+        path_helper: :organisation_time_session_groups_path,
+        policy: [TimeSessionGroup, :index?]
+      )
+      times = NavigationHelper::TIMES_TABS.find { |tab| tab[:key] == :times }
+      expect(times).to include(label_key: 'navigation.times_tabs.times', path_helper: :organisation_time_sessions_path)
+    end
+
+    it 'keeps the time sessions and billings route helpers' do
+      Rails.application.reload_routes_unless_loaded
+      helpers = Rails.application.routes.url_helpers
+      expect(helpers).to respond_to(:organisation_time_sessions_path, :organisation_time_session_groups_path)
     end
   end
 
@@ -45,6 +77,14 @@ RSpec.describe 'Zeiten+ worklog upstream contracts' do
       subnav = core_source('app/views/organisations/shared/_subnav.html.erb')
       expect(subnav).to include('locals: (tabs:, active:, aria_label:, title:')
       expect(subnav).to include('data-controller="tab-strip"')
+    end
+
+    # navigation_controller.js documents that readers without billings access get no
+    # Times strip (and so no injected Zeiten+ tab). Fail if core starts rendering a
+    # one-tab bar, so the limitation note and the injection can be revisited.
+    it 'renders no tab strip for a single tab (documented subnav injection limitation)' do
+      subnav = core_source('app/views/organisations/shared/_subnav.html.erb')
+      expect(subnav).to include('has_bar = tabs.size > 1')
     end
 
     it 'keeps sidebar, times link, and mobile/more DOM hooks expected by navigation_controller.js' do
@@ -127,6 +167,9 @@ RSpec.describe 'Zeiten+ worklog upstream contracts' do
           zeitenplus.worklog.entry.billed_badge
           zeitenplus.worklog.entry.unbilled_badge
           zeitenplus.worklog.popover.close
+          navigation.times_tabs.times
+          navigation.times_tabs.billings
+          flash.time_sessions.no_overview_permission
         ].each do |key|
           value = I18n.t(key, locale: locale, fallback: false)
           expect(value).to be_present

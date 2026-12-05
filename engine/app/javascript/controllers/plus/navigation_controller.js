@@ -90,6 +90,12 @@ function injectSidebar(worklogPath, active) {
   timesItem.insertAdjacentElement("afterend", li)
 }
 
+// Known limitation (by design): core's _times_subnav drops TIMES_TABS entries the
+// reader's policy refuses, and organisations/shared/_subnav renders no tab strip at
+// all when only one tab is left. Readers without TimeSessionGroup#index? therefore
+// get no strip on /time-tracking and no Zeiten+ tab there; the sidebar and the
+// mobile "More" menu are their entry points. We deliberately do not fabricate a
+// strip, because its placement would depend on undocumented core markup.
 function injectSubnav(worklogPath) {
   document.querySelectorAll(SELECTORS.subnavList).forEach((list) => {
     const timesLink = list.querySelector('a[href$="/time-tracking"]')

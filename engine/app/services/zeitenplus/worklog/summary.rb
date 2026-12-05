@@ -4,6 +4,10 @@ module Zeitenplus
   module Worklog
     # Computes the three comparison KPI cards (:today, :this_week, :this_month)
     # for the worklog overview in a single PostgreSQL aggregate query.
+    #
+    # Week and month are period-to-date (start of period through today) and are
+    # compared with the same span of the previous period, so a partly finished
+    # week or month is never measured against a complete one.
     class Summary
       PeriodCard = Data.define(
         :key,
@@ -52,15 +56,17 @@ module Zeitenplus
           },
           {
             key: :this_week,
-            current: [week_start, week_start + 6],
-            previous: [week_start - 7, week_start - 1],
+            current: [week_start, @today],
+            previous: [week_start - 7, @today - 7],
             current_label: :this_week,
             previous_label: :previous_week
           },
           {
             key: :this_month,
-            current: [month_start, @today.end_of_month],
-            previous: [month_start.prev_month, month_start - 1],
+            current: [month_start, @today],
+            # Date#prev_month clamps (Mar 31 -> Feb 28/29), so the span never spills
+            # into the current month.
+            previous: [month_start.prev_month, @today.prev_month],
             current_label: :this_month,
             previous_label: :previous_month
           }

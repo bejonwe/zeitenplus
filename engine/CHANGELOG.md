@@ -12,9 +12,12 @@ Newest first. One entry per release.
 - Added Tier B navigation injection (`controllers/plus/navigation_controller.js`)
   for **Zeiten+** right below **Zeiten** in `#sidebar`, in core's Times subnav
   tab strip, and in `mobile/more`, plus core's `organisations/shared/subnav` on
-  the Zeiten+ page itself.
+  the Zeiten+ page itself. Readers without billings access (`TimeSessionGroup#index?`)
+  see no Times tab strip in core, so for them the sidebar and `mobile/more` are
+  the only entry points.
 - Added `Zeitenplus::Worklog::Summary`: computes Today vs. Yesterday, This Week
-  vs. Previous Week (ISO Monday), and This Month vs. Previous Month totals,
+  to date vs. the same span of the previous week (ISO Monday), and This Month to
+  date vs. the same span of the previous month (`Date#prev_month` clamping), with
   signed deltas, safe `%`, and directions in a single PostgreSQL `FILTER` query.
 - Added `Zeitenplus::Worklog::CalendarLayout` and `Zeitenplus::Worklog::Query`:
   pure interval-graph column packing for overlapping bookings (`a.start < b.end && b.start < a.end`,
@@ -24,7 +27,9 @@ Newest first. One entry per release.
   daily (`asc` default) / weekly (`desc` default) list views inside a Turbo Frame.
 - Added theme-aware `zeitenplus/worklog.css` supporting Light, Dark, and Pop
   themes, interactive detail popover (`controllers/plus/worklog_controller.js`)
-  with Escape/outside-click handling and live current-time hairline, complete
+  with Escape/outside-click handling (repositioned on scroll, closed once its
+  block scrolls out of view) and a live current-time hairline drawn in the
+  user's profile time zone and hidden once the server's "today" has passed, complete
   `de`/`en` locale keys and named date formats, contract specs
   (`worklog_web_hook_spec.rb`, `tailwind_classes_spec.rb`), request specs, and
   headless Chrome E2E specs.

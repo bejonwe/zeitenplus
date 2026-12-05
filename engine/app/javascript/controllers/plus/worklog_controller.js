@@ -12,7 +12,8 @@ export default class extends Controller {
     startHour: Number,
     endHour: Number,
     pxPerHour: Number,
-    todayIso: String
+    todayIso: String,
+    timeZone: String
   }
 
   connect() {
@@ -23,6 +24,7 @@ export default class extends Controller {
     this.handleKeydown = this.handleKeydown.bind(this)
     this.handleOutsideClick = this.handleOutsideClick.bind(this)
     this.handleResize = this.handleResize.bind(this)
+    this.handleScroll = this.handleScroll.bind(this)
     this.handleBeforeVisit = this.handleBeforeVisit.bind(this)
     this.handleBeforeCache = this.handleBeforeCache.bind(this)
 
@@ -31,6 +33,8 @@ export default class extends Controller {
     document.addEventListener("turbo:before-visit", this.handleBeforeVisit)
     document.addEventListener("turbo:before-cache", this.handleBeforeCache)
     window.addEventListener("resize", this.handleResize)
+    // Capture phase so scrolling of any ancestor (window, .zp-wl-calendar-scroll) is seen.
+    document.addEventListener("scroll", this.handleScroll, { capture: true, passive: true })
 
     this.updateNowLine()
     this.nowLineInterval = window.setInterval(() => this.updateNowLine(), NOW_LINE_INTERVAL_MS)
@@ -42,6 +46,12 @@ export default class extends Controller {
     document.removeEventListener("turbo:before-visit", this.handleBeforeVisit)
     document.removeEventListener("turbo:before-cache", this.handleBeforeCache)
     window.removeEventListener("resize", this.handleResize)
+    document.removeEventListener("scroll", this.handleScroll, { capture: true })
+
+    if (this.scrollFrame) {
+      window.cancelAnimationFrame(this.scrollFrame)
+      this.scrollFrame = null
+    }
 
     if (this.nowLineInterval) {
       window.clearInterval(this.nowLineInterval)
@@ -152,6 +162,28 @@ export default class extends Controller {
     this.positionPopover(this.activeTrigger)
   }
 
+  handleScroll(event) {
+    if (!this.popoverOpen || !this.activeTrigger) return
+    // Scrolling inside the popover itself must not move it.
+    if (event.target instanceof Node && this.popoverTarget.contains(event.target)) return
+    if (this.scrollFrame) return
+
+    this.scrollFrame = window.requestAnimationFrame(() => {
+      this.scrollFrame = null
+      if (!this.popoverOpen || !this.activeTrigger) return
+
+      // A block scrolled fully out of view has nothing left to point at.
+      const rect = this.activeTrigger.isConnected ? this.activeTrigger.getBoundingClientRect() : null
+      if (!rect || rect.bottom < 0 || rect.top > window.innerHeight ||
+          rect.right < 0 || rect.left > window.innerWidth) {
+        this.closePopover({ restoreFocus: false })
+        return
+      }
+
+      this.positionPopover(this.activeTrigger)
+    })
+  }
+
   handleBeforeVisit(event) {
     // Promoted `data-turbo-action="advance"` frame visits fire after history.pushState
     // with event.detail.url === window.location.href and willRender: false; do not mark
@@ -169,8 +201,17 @@ export default class extends Controller {
   updateNowLine() {
     if (!this.hasNowLineTarget) return
 
-    const now = new Date()
-    const minutes = now.getHours() * 60 + now.getMinutes()
+    const { isoDate, minutes } = this.zonedNow()
+
+    // The today column is chosen on the server in the user's time zone. Once that
+    // date has passed (page left open over midnight) the line no longer belongs there.
+    if (this.hasTodayIsoValue && this.todayIsoValue && isoDate !== this.todayIsoValue) {
+      this.nowLineTargets.forEach((line) => {
+        line.hidden = true
+      })
+      return
+    }
+
     const startHour = this.hasStartHourValue ? this.startHourValue : 0
     const endHour = this.hasEndHourValue ? this.endHourValue : 24
     const pxPerHour = this.hasPxPerHourValue && this.pxPerHourValue > 0 ? this.pxPerHourValue : 60
@@ -190,6 +231,40 @@ export default class extends Controller {
       line.hidden = false
       line.style.top = topPx
     })
+  }
+
+  // Current date and minutes since midnight in the user's profile time zone (the zone
+  // the server used to pick the today column), not the browser's local zone.
+  zonedNow() {
+    const now = new Date()
+    const timeZone = this.hasTimeZoneValue && this.timeZoneValue ? this.timeZoneValue : undefined
+
+    try {
+      const parts = Object.fromEntries(
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23"
+        })
+          .formatToParts(now)
+          .map(({ type, value }) => [type, value])
+      )
+
+      return {
+        isoDate: `${parts.year}-${parts.month}-${parts.day}`,
+        minutes: Number(parts.hour) * 60 + Number(parts.minute)
+      }
+    } catch (_error) {
+      const pad = (n) => String(n).padStart(2, "0")
+      return {
+        isoDate: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+        minutes: now.getHours() * 60 + now.getMinutes()
+      }
+    }
   }
 
   clearSelectedTrigger() {

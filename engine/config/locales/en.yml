@@ -18,9 +18,9 @@ en:
         today: "Today"
         yesterday: "Yesterday"
         this_week: "This Week"
-        previous_week: "Previous Week"
+        previous_week: "Same period last week"
         this_month: "This Month"
-        previous_month: "Previous Month"
+        previous_month: "Same period last month"
         vs_previous: "vs. %{label}: %{value}"
         no_baseline: "—"
       toolbar:

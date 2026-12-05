@@ -225,10 +225,12 @@ RSpec.describe 'Zeiten+ personal worklog', type: :request do
       book_session(project: project, date: today - 1, duration: 60, start_time: '09:00', end_time: '10:00')
       # Monday Dec 7 (this week) = 30m -> This week = 210m (03:30)
       book_session(project: project, date: Date.new(2026, 12, 7), duration: 30, start_time: '08:00', end_time: '08:30')
-      # Previous week (Nov 30 - Dec 6): Nov 30 (prev month) = 60m, Dec 1 (this month) = 90m -> prev week = 150m (02:30)
+      # Previous week to date (Mon Nov 30 - Wed Dec 2): Nov 30 = 60m, Dec 1 = 90m -> prev week = 150m (02:30)
       book_session(project: project, date: Date.new(2026, 11, 30), duration: 60, start_time: '10:00', end_time: '11:00')
       book_session(project: project, date: Date.new(2026, 12, 1), duration: 90, start_time: '10:00', end_time: '11:30')
-      # Previous month (Nov): Nov 15 = 180m -> prev month = 240m (04:00), this month = 300m (05:00)
+      # Previous month to date (Nov 1 - Nov 9): Nov 5 = 240m (04:00); this month to date = 300m (05:00).
+      # Nov 15 and Nov 30 lie after Nov 9 and do not count.
+      book_session(project: project, date: Date.new(2026, 11, 5), duration: 240, start_time: '09:00', end_time: '13:00')
       book_session(project: project, date: Date.new(2026, 11, 15), duration: 180, start_time: '09:00', end_time: '12:00')
 
       sign_in user
@@ -242,10 +244,10 @@ RSpec.describe 'Zeiten+ personal worklog', type: :request do
       expect(cards[0].text).to include('+01:00', '+100%', 'vs. Gestern: 01:00')
 
       expect(cards[1].at_css('.zp-wl-kpi-value').text.strip).to eq('03:30')
-      expect(cards[1].text).to include('+01:00', '+40%', 'vs. Vorwoche: 02:30')
+      expect(cards[1].text).to include('+01:00', '+40%', 'vs. Vorwoche (gleicher Zeitraum): 02:30')
 
       expect(cards[2].at_css('.zp-wl-kpi-value').text.strip).to eq('05:00')
-      expect(cards[2].text).to include('+01:00', '+25%', 'vs. Vormonat: 04:00')
+      expect(cards[2].text).to include('+01:00', '+25%', 'vs. Vormonat (gleicher Zeitraum): 04:00')
     end
 
     it 'omits percentage when the previous baseline is 00:00' do

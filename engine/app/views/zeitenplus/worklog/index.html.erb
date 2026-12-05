@@ -1,6 +1,9 @@
 <% content_for :title, t('zeitenplus.worklog.title') %>
+<%# Not turbo-tracked: the stylesheet exists only on this page, so tracking it would
+    make every Turbo visit into or out of Zeiten+ (and frame responses, which also
+    carry content_for :head) a full reload. Turbo merges it into <head> on arrival. %>
 <% content_for :head do %>
-  <%= stylesheet_link_tag 'zeitenplus/worklog', 'data-turbo-track': 'reload' %>
+  <%= stylesheet_link_tag 'zeitenplus/worklog' %>
 <% end %>
 
 <div class="zp-wl-page">
@@ -18,7 +21,8 @@
          data-plus--worklog-start-hour-value="<%= @calendar&.start_hour || 8 %>"
          data-plus--worklog-end-hour-value="<%= @calendar&.end_hour || 18 %>"
          data-plus--worklog-px-per-hour-value="<%= @calendar&.px_per_hour || 60 %>"
-         data-plus--worklog-today-iso-value="<%= @worklog.today.iso8601 %>">
+         data-plus--worklog-today-iso-value="<%= @worklog.today.iso8601 %>"
+         data-plus--worklog-time-zone-value="<%= current_user.time_zone.tzinfo.name %>">
       <%= render 'zeitenplus/worklog/toolbar', worklog: @worklog %>
 
       <% if @worklog.view == 'calendar' %>

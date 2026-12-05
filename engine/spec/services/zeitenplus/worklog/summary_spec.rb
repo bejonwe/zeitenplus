@@ -45,15 +45,21 @@ RSpec.describe Zeitenplus::Worklog::Summary do
       # Earlier this week (Mon 2026-11-30): 30m; Tue 2026-12-01: 20m -> this_week = 90 + 60 + 30 + 20 = 200m
       book(date: Date.new(2026, 11, 30), duration: 30)
 
-      # Previous week (Mon 2026-11-23..Sun 2026-11-29): 240m -> -40m (-17%, :down)
+      # Previous week to date (Mon 2026-11-23..Thu 2026-11-26): 240m -> -40m (-17%, :down)
       book(date: Date.new(2026, 11, 23), duration: 100)
-      book(date: Date.new(2026, 11, 29), duration: 140)
+      book(date: Date.new(2026, 11, 26), duration: 140)
+      # Later in the previous week (Fri 2026-11-27): outside the to-date span, ignored
+      book(date: Date.new(2026, 11, 27), duration: 700)
 
       # Earlier this month (Tue 2026-12-01): 20m -> this_month = 90 + 60 + 20 = 170m
       book(date: Date.new(2026, 12, 1), duration: 20)
 
-      # Previous month (2026-11-01..2026-11-30): 30 + 100 + 140 + 30 = 300m -> -130m (-43%, :down)
+      # Previous month to date (2026-11-01..2026-11-03): 30 + 270 = 300m -> -130m (-43%, :down)
+      # (the Nov 23/26/27/30 sessions lie after Nov 3 and are ignored)
       book(date: Date.new(2026, 11, 1), duration: 30)
+      book(date: Date.new(2026, 11, 3), duration: 270)
+      # Day after the same day last month (2026-11-04): ignored
+      book(date: Date.new(2026, 11, 4), duration: 800)
 
       # Out of range (2026-10-31): ignored everywhere
       book(date: Date.new(2026, 10, 31), duration: 999)
@@ -167,20 +173,39 @@ RSpec.describe Zeitenplus::Worklog::Summary do
     end
 
     it 'handles leap-year February and year-boundary months accurately' do
-      leap_march = Date.new(2024, 3, 15)
+      leap_march = Date.new(2024, 3, 31)
       book(date: Date.new(2024, 2, 29), duration: 40)
       book(date: Date.new(2024, 2, 1), duration: 20)
       book(date: Date.new(2024, 1, 31), duration: 99)
 
+      # Mar 31 compares with Feb 1..Feb 29 (prev_month clamps to the last day)
       leap_cards = described_class.call(scope: base_scope, today: leap_march)
       expect(card_for(leap_cards, :this_month).previous_minutes).to eq(60)
 
       jan_day = Date.new(2026, 1, 10)
       book(date: Date.new(2025, 12, 31), duration: 75)
+      book(date: Date.new(2025, 12, 10), duration: 50)
       book(date: Date.new(2025, 12, 1), duration: 25)
 
+      # Jan 10 compares with Dec 1..Dec 10 of the previous year
       jan_cards = described_class.call(scope: base_scope, today: jan_day)
-      expect(card_for(jan_cards, :this_month).previous_minutes).to eq(100)
+      expect(card_for(jan_cards, :this_month).previous_minutes).to eq(75)
+    end
+
+    it 'compares period-to-date with the same span of the previous period' do
+      early_month = Date.new(2026, 12, 3) # Thursday
+      book(date: early_month, duration: 8 * 60)
+      book(date: Date.new(2026, 11, 2), duration: 7 * 60)
+      # Later in November: part of the full month, not of the Nov 1..3 span
+      book(date: Date.new(2026, 11, 20), duration: 20 * 60)
+      book(date: Date.new(2026, 11, 24), duration: 20 * 60)
+
+      cards = described_class.call(scope: base_scope, today: early_month)
+      month_card = card_for(cards, :this_month)
+
+      expect(month_card.current_minutes).to eq(8 * 60)
+      expect(month_card.previous_minutes).to eq(7 * 60)
+      expect(month_card.direction).to eq(:up)
     end
 
     it 'defaults today to Time.zone.today and coerces Time arguments via to_date' do
