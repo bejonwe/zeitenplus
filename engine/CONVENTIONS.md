@@ -53,27 +53,15 @@ every MCP write goes through `Mcp::ToolCall` (`mutating?`, project/token scope, 
 
 ## Tests (Docker, no local Ruby)
 
-`script/upstream` clones upstream at `UPSTREAM_VERSION` into `./upstream` (gitignored) and links
-`engine/` and `overlay/` into place:
+`script/test` clones/links `./upstream`, builds `zeitenplus-test:local` only when dependencies
+change, prepares an isolated per-worktree database and Tailwind build once, and runs RSpec with
+cached Bootsnap and SimpleCov disabled by default (`COVERAGE=1` opts back in):
 
 ```sh
-./script/upstream
-docker compose -f dev/docker-compose.test.yml build
-docker compose -f dev/docker-compose.test.yml up -d db redis
-docker compose -f dev/docker-compose.test.yml run --rm test bash -lc '
-  npm ci --ignore-scripts && npm run copy:fonts &&
-  bin/rails db:drop db:create db:schema:load && bin/rails zeitenplus:db:migrate &&
-  bin/rails tailwindcss:build &&
-  bundle exec rspec plus/engine/spec
-'
-```
-
-RuboCop and upstream guards:
-
-```sh
-docker compose -f dev/docker-compose.test.yml run --rm test \
-  bundle exec rubocop plus/engine config/initializers/zeitenplus.rb lib/tasks/zeitenplus.rake
-docker compose -f dev/docker-compose.test.yml run --rm test ../script/guards
+./script/test                                  # run all engine specs
+./script/test plus/engine/spec/boot_spec.rb    # run a single spec file
+./script/gate                                  # run engine + seam guards + RuboCop + docker_check
+./script/gate --full-guards                    # include all upstream guard specs (used on UPSTREAM_VERSION bumps)
 ```
 
 Specs first (or together with the code): request specs for REST, tool specs for MCP+, unit

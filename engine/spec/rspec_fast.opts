@@ -1,0 +1,2 @@
+--require ./plus/engine/spec/support/no_simplecov
+--require spec_helper

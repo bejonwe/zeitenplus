@@ -11,12 +11,85 @@ if [ -z "${TAG}" ]; then
   exit 1
 fi
 
-if [ ! -d "${UPSTREAM_DIR}/.git" ]; then
-  rm -rf "${UPSTREAM_DIR}"
-  git clone --depth 1 --branch "${TAG}" "${UPSTREAM_REPO}" "${UPSTREAM_DIR}"
-else
-  git -C "${UPSTREAM_DIR}" fetch --depth 1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
-  git -C "${UPSTREAM_DIR}" checkout --force --detach "refs/tags/${TAG}"
+CACHE_DIR="${ZEITENPLUS_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/zeitenplus}"
+MIRROR_DIR="${CACHE_DIR}/upstream.git"
+USE_CACHE=true
+if [ -n "${CI:-}" ] || [ "${ZEITENPLUS_NO_CACHE:-0}" = "1" ]; then
+  USE_CACHE=false
+fi
+
+LOCK_DIR="${CACHE_DIR}/.mirror.lock"
+release_lock() {
+  rm -rf "${LOCK_DIR}" 2>/dev/null || true
+}
+
+acquire_mirror_lock() {
+  mkdir -p "${CACHE_DIR}"
+  local attempts=0
+  while ! mkdir "${LOCK_DIR}" 2>/dev/null; do
+    attempts=$((attempts + 1))
+    if [ -f "${LOCK_DIR}/pid" ]; then
+      local lock_pid
+      lock_pid="$(cat "${LOCK_DIR}/pid" 2>/dev/null || true)"
+      if [ -n "${lock_pid}" ] && ! kill -0 "${lock_pid}" 2>/dev/null; then
+        rm -rf "${LOCK_DIR}" 2>/dev/null || true
+        continue
+      fi
+    elif [ "${attempts}" -ge 10 ]; then
+      rm -rf "${LOCK_DIR}" 2>/dev/null || true
+      continue
+    fi
+    if [ "${attempts}" -ge 240 ]; then
+      echo "Timed out waiting for mirror lock at ${LOCK_DIR}" >&2
+      exit 1
+    fi
+    sleep 0.5
+  done
+  printf '%s\n' "$$" > "${LOCK_DIR}/pid"
+  trap release_lock EXIT INT TERM
+}
+
+ensure_mirror_tag() {
+  acquire_mirror_lock
+  if [ ! -d "${MIRROR_DIR}/objects" ]; then
+    rm -rf "${MIRROR_DIR}"
+    git clone --quiet --bare --depth 1 --branch "${TAG}" "${UPSTREAM_REPO}" "${MIRROR_DIR}"
+  elif ! git -C "${MIRROR_DIR}" rev-parse -q --verify "refs/tags/${TAG}^{commit}" >/dev/null 2>&1; then
+    git -C "${MIRROR_DIR}" fetch --quiet --depth 1 "${UPSTREAM_REPO}" "refs/tags/${TAG}:refs/tags/${TAG}"
+  fi
+}
+
+already_at_tag=false
+if [ -d "${UPSTREAM_DIR}/.git" ]; then
+  target_commit="$(git -C "${UPSTREAM_DIR}" rev-parse -q --verify "refs/tags/${TAG}^{commit}" 2>/dev/null || true)"
+  head_commit="$(git -C "${UPSTREAM_DIR}" rev-parse -q HEAD 2>/dev/null || true)"
+  if [ -n "${target_commit}" ] && [ "${target_commit}" = "${head_commit}" ]; then
+    already_at_tag=true
+  fi
+fi
+
+if [ "${already_at_tag}" != "true" ]; then
+  if [ "${USE_CACHE}" = "true" ]; then
+    ensure_mirror_tag
+    if [ ! -d "${UPSTREAM_DIR}/.git" ]; then
+      rm -rf "${UPSTREAM_DIR}"
+      git clone --quiet --local --branch "${TAG}" "${MIRROR_DIR}" "${UPSTREAM_DIR}"
+      git -C "${UPSTREAM_DIR}" remote set-url origin "${UPSTREAM_REPO}"
+    else
+      git -C "${UPSTREAM_DIR}" fetch --quiet --depth 1 "${MIRROR_DIR}" "refs/tags/${TAG}:refs/tags/${TAG}"
+      git -C "${UPSTREAM_DIR}" checkout --quiet --force --detach "refs/tags/${TAG}"
+    fi
+    release_lock
+    trap - EXIT INT TERM
+  else
+    if [ ! -d "${UPSTREAM_DIR}/.git" ]; then
+      rm -rf "${UPSTREAM_DIR}"
+      git clone --depth 1 --branch "${TAG}" "${UPSTREAM_REPO}" "${UPSTREAM_DIR}"
+    else
+      git -C "${UPSTREAM_DIR}" fetch --depth 1 origin "refs/tags/${TAG}:refs/tags/${TAG}"
+      git -C "${UPSTREAM_DIR}" checkout --force --detach "refs/tags/${TAG}"
+    fi
+  fi
 fi
 
 for link in "${UPSTREAM_DIR}/config/initializers"/* "${UPSTREAM_DIR}/lib/tasks"/*; do
@@ -30,13 +103,19 @@ ln -sfn ../../engine "${UPSTREAM_DIR}/plus/engine"
 ln -sfn ../../../overlay/config/initializers/zeitenplus.rb "${UPSTREAM_DIR}/config/initializers/zeitenplus.rb"
 ln -sfn ../../../overlay/lib/tasks/zeitenplus.rake "${UPSTREAM_DIR}/lib/tasks/zeitenplus.rake"
 
+if [ "${USE_CACHE}" = "true" ] && [ -f "${CACHE_DIR}/tailwind-${TAG}.css" ] && [ ! -f "${UPSTREAM_DIR}/app/assets/builds/tailwind.css" ]; then
+  mkdir -p "${UPSTREAM_DIR}/app/assets/builds"
+  cp "${CACHE_DIR}/tailwind-${TAG}.css" "${UPSTREAM_DIR}/app/assets/builds/tailwind.css"
+fi
+
 EXCLUDE_FILE="${UPSTREAM_DIR}/.git/info/exclude"
 mkdir -p "$(dirname "${EXCLUDE_FILE}")"
 touch "${EXCLUDE_FILE}"
 for pattern in \
   "plus/" \
   "config/initializers/zeitenplus.rb" \
-  "lib/tasks/zeitenplus.rake"; do
+  "lib/tasks/zeitenplus.rake" \
+  "node_modules"; do
   grep -qxF "${pattern}" "${EXCLUDE_FILE}" || echo "${pattern}" >> "${EXCLUDE_FILE}"
 done
 

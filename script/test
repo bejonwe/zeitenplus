@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# Fast local spec runner for zeitenplus.
+# Automatically links ./upstream, builds the test image only when Gemfile.lock,
+# package-lock.json, or Dockerfile changes, ensures Postgres + Redis are up,
+# prepares an isolated per-worktree database and Tailwind build once, and runs
+# RSpec with SimpleCov disabled by default (set COVERAGE=1 to opt in).
+#
+# Usage:
+#   ./script/test [rspec args...]
+#   ./script/test --prepare-only
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${ROOT}"
+
+PREPARE_ONLY=false
+if [ "${1:-}" = "--prepare-only" ]; then
+  PREPARE_ONLY=true
+  shift
+fi
+
+sha256_stream() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 | awk '{print $1}'
+  else
+    sha256sum | awk '{print $1}'
+  fi
+}
+
+"${ROOT}/script/upstream"
+
+TAG="$(tr -d '[:space:]' < "${ROOT}/UPSTREAM_VERSION")"
+CACHE_DIR="${ZEITENPLUS_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/zeitenplus}"
+
+DEPS_SHA="$(cat dev/test-image/Dockerfile upstream/Gemfile.lock upstream/package-lock.json | sha256_stream)"
+CURRENT_DEPS_SHA="$(docker image inspect zeitenplus-test:local --format '{{index .Config.Labels "io.zeitenplus.deps-sha"}}' 2>/dev/null || true)"
+if [ "${CURRENT_DEPS_SHA}" != "${DEPS_SHA}" ]; then
+  echo "Building zeitenplus-test:local (deps changed)..."
+  docker compose -f dev/docker-compose.test.yml build --build-arg "DEPS_SHA=${DEPS_SHA}" test
+fi
+
+DB_CID="$(docker compose -f dev/docker-compose.test.yml ps -q db 2>/dev/null || true)"
+REDIS_CID="$(docker compose -f dev/docker-compose.test.yml ps -q redis 2>/dev/null || true)"
+DB_HEALTH="$( [ -n "${DB_CID}" ] && docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "${DB_CID}" 2>/dev/null || true )"
+REDIS_STATUS="$( [ -n "${REDIS_CID}" ] && docker inspect --format '{{.State.Status}}' "${REDIS_CID}" 2>/dev/null || true )"
+if [ "${DB_HEALTH}" != "healthy" ] || [ "${REDIS_STATUS}" != "running" ]; then
+  docker compose -f dev/docker-compose.test.yml up -d --wait db redis
+fi
+
+WT_HASH="$(printf '%s' "${ROOT}" | sha256_stream | cut -c1-8)"
+DB_NAME="${ZEITENPLUS_TEST_DB:-zeitenplus_test_${WT_HASH}}"
+REDIS_DB="$(( 1 + (16#${WT_HASH:0:2} % 15) ))"
+DB_URL="postgresql://postgres:postgres@db:5432/${DB_NAME}"
+REDIS_URL="redis://redis:6379/${REDIS_DB}"
+
+PREP_SHA="$(cat UPSTREAM_VERSION upstream/db/schema.rb engine/db/migrate/*.rb | sha256_stream)"
+STAMP_FILE="${ROOT}/upstream/tmp/.zeitenplus-prepared-${DB_NAME}"
+CURRENT_PREP_SHA="$(cat "${STAMP_FILE}" 2>/dev/null || true)"
+
+NEEDS_DB_PREP=false
+NEEDS_ASSET_PREP=false
+
+if [ "${CURRENT_PREP_SHA}" != "${PREP_SHA}" ]; then
+  NEEDS_DB_PREP=true
+else
+  DB_EXISTS="$(docker compose -f dev/docker-compose.test.yml exec -T db \
+    psql -U postgres -tAc "SELECT 1 FROM pg_database WHERE datname = '${DB_NAME}'" 2>/dev/null | tr -d '[:space:]' || true)"
+  if [ "${DB_EXISTS}" != "1" ]; then
+    NEEDS_DB_PREP=true
+  fi
+fi
+
+if ( [ ! -e "${ROOT}/upstream/node_modules" ] && [ ! -L "${ROOT}/upstream/node_modules" ] ) || \
+   [ ! -f "${ROOT}/upstream/app/assets/builds/tailwind.css" ]; then
+  NEEDS_ASSET_PREP=true
+fi
+
+if [ "${NEEDS_DB_PREP}" = "true" ] || [ "${NEEDS_ASSET_PREP}" = "true" ]; then
+  echo "Preparing ${DB_NAME} and assets..."
+  docker compose -f dev/docker-compose.test.yml run --rm --no-deps \
+    -e DB_NAME="${DB_NAME}" \
+    -e DATABASE_URL="${DB_URL}" \
+    -e REDIS_URL="${REDIS_URL}" \
+    -e NEEDS_DB_PREP="${NEEDS_DB_PREP}" \
+    test bash -lc '
+      set -euo pipefail
+      if [ ! -e node_modules ]; then
+        if [ -d /opt/upstream-npm/node_modules ]; then
+          ln -sfn /opt/upstream-npm/node_modules node_modules
+        else
+          npm ci --ignore-scripts
+        fi
+      fi
+      if [ ! -f public/fonts/bootstrap-icons.woff2 ]; then
+        ./bin/copy-fonts
+      fi
+      if [ ! -f app/assets/builds/tailwind.css ]; then
+        bin/rails tailwindcss:build
+      fi
+      if [ "${NEEDS_DB_PREP}" = "true" ]; then
+        PGPASSWORD=postgres dropdb --if-exists --force -h db -U postgres "${DB_NAME}"
+        PGPASSWORD=postgres createdb -h db -U postgres "${DB_NAME}"
+        bin/rails db:schema:load zeitenplus:db:migrate
+      fi
+    '
+  if [ "${ZEITENPLUS_NO_CACHE:-0}" != "1" ] && [ -f "${ROOT}/upstream/app/assets/builds/tailwind.css" ] && [ ! -f "${CACHE_DIR}/tailwind-${TAG}.css" ]; then
+    mkdir -p "${CACHE_DIR}"
+    TMP_TW="$(mktemp "${CACHE_DIR}/tailwind-${TAG}.css.XXXXXX")"
+    cp "${ROOT}/upstream/app/assets/builds/tailwind.css" "${TMP_TW}"
+    mv -f "${TMP_TW}" "${CACHE_DIR}/tailwind-${TAG}.css"
+  fi
+  mkdir -p "$(dirname "${STAMP_FILE}")"
+  printf '%s\n' "${PREP_SHA}" > "${STAMP_FILE}"
+fi
+
+if [ "${PREPARE_ONLY}" = "true" ]; then
+  exit 0
+fi
+
+if [ "$#" -eq 0 ]; then
+  set -- plus/engine/spec
+fi
+
+USE_PARALLEL=true
+if [ "${COVERAGE:-0}" = "1" ]; then
+  USE_PARALLEL=false
+else
+  for arg in "$@"; do
+    case "${arg}" in
+      -*|*:*)
+        USE_PARALLEL=false
+        break
+        ;;
+    esac
+  done
+fi
+
+if [ "${USE_PARALLEL}" = "true" ]; then
+  exec docker compose -f dev/docker-compose.test.yml run --rm --no-deps \
+    -e DATABASE_URL="${DB_URL}" \
+    -e REDIS_URL="${REDIS_URL}" \
+    -e COVERAGE=0 \
+    -e RSPEC_WORKERS="${RSPEC_WORKERS:-}" \
+    test bundle exec ruby ../script/rspec_parallel "$@"
+else
+  exec docker compose -f dev/docker-compose.test.yml run --rm --no-deps \
+    -e DATABASE_URL="${DB_URL}" \
+    -e REDIS_URL="${REDIS_URL}" \
+    -e COVERAGE="${COVERAGE:-0}" \
+    test bundle exec rspec -O plus/engine/spec/rspec_fast.opts "$@"
+fi

@@ -9,10 +9,10 @@
    `UPSTREAM_VERSION` (or update `UPSTREAM_VERSION` manually and open a PR).
 2. **CI decides:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs:
    * `./script/upstream` to clone the target tag and link `engine/` and `overlay/`
-   * `bin/rails db:schema:load && bin/rails zeitenplus:db:migrate`
-   * `bundle exec rspec plus/engine/spec` (API, MCP+, unit, contract, migration isolation, Chrome system specs)
+   * `bin/rails db:schema:load zeitenplus:db:migrate` (plus `tailwindcss:build` when uncached)
+   * `bundle exec rspec` over `plus/engine/spec` (API, MCP+, unit, contract, migration isolation, Chrome system specs) and the upstream seam guards (`./script/guards`)
    * `bundle exec rubocop` over `engine/` and `overlay/`
-   * `../script/guards` (upstream's own curated guard suite on the linked tree)
+   * `guards-full` (4 parallel shards running `../script/guards --full`, triggered automatically on PRs that change `UPSTREAM_VERSION` or via `workflow_dispatch` with `full_guards=true`)
    * `./script/docker_check` (builds `Dockerfile` from the upstream base image at `<tag>`, boots against
      PostgreSQL + Valkey, checks `db:prepare`, `plus_*` tables, `/up`, `/api/plus/v1/me`, and Stimulus assets)
 3. **Overlap check:** Read the upstream release notes (`CHANGELOG.md` in that tag). If upstream added

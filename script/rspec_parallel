@@ -1,0 +1,149 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'digest'
+require 'etc'
+require 'fileutils'
+require 'open3'
+require 'pg'
+require 'uri'
+
+files = ARGV.flat_map do |arg|
+  if File.directory?(arg)
+    Dir.glob(File.join(arg, '**/*_spec.rb')).sort
+  elsif File.exist?(arg)
+    [arg]
+  else
+    abort "Spec path not found: #{arg}"
+  end
+end.uniq
+
+abort 'No spec files given.' if files.empty?
+
+requested = ENV.fetch('RSPEC_WORKERS', '').to_i
+default_workers = if files.size <= 3
+                    1
+                  else
+                    cpus = Etc.nprocessors
+                    cpus >= 6 ? 4 : [cpus - 1, 2].max
+                  end
+workers = [[requested.positive? ? requested : default_workers, 1].max, files.size].min
+
+if workers == 1
+  exec('bundle', 'exec', 'rspec', '-O', 'plus/engine/spec/rspec_fast.opts', *files)
+end
+
+weighted = files.map do |file|
+  weight = File.size(file) + (file.include?('/migrations/') || file.include?('/system/') ? 50_000 : 0)
+  [file, weight]
+end.sort_by { |_, weight| -weight }
+
+buckets = Array.new(workers) { [] }
+loads = Array.new(workers, 0)
+weighted.each do |file, weight|
+  target_idx = loads.each_with_index.min_by { |load, _| load }[1]
+  buckets[target_idx] << file
+  loads[target_idx] += weight
+end
+
+base_uri = URI.parse(ENV.fetch('DATABASE_URL'))
+base_db = base_uri.path.delete_prefix('/')
+
+source_conn = PG.connect(base_uri.to_s)
+versions = source_conn.exec('SELECT version FROM schema_migrations ORDER BY version').column_values(0).join(',')
+meta = source_conn.exec('SELECT key, value FROM ar_internal_metadata ORDER BY key').values.flatten.join(',')
+source_sig = Digest::SHA256.hexdigest("#{versions}|#{meta}")
+source_conn.close
+
+admin_uri = base_uri.dup
+admin_uri.path = '/postgres'
+admin_conn = begin
+  PG.connect(admin_uri.to_s)
+rescue PG::Error
+  fallback_uri = base_uri.dup
+  fallback_uri.path = '/template1'
+  PG.connect(fallback_uri.to_s)
+end
+admin_conn.exec('SET client_min_messages TO warning')
+
+worker_dbs = (1..workers).map { |idx| "#{base_db}_w_#{idx}" }
+in_list = worker_dbs.map { |name| admin_conn.escape_literal(name) }.join(', ')
+existing_dbs = admin_conn.exec("SELECT datname FROM pg_database WHERE datname IN (#{in_list})").column_values(0)
+
+FileUtils.mkdir_p('tmp')
+worker_dbs.each do |worker_db|
+  stamp_path = File.join('tmp', ".zeitenplus-worker-#{worker_db}.stamp")
+  stamp_matches = File.exist?(stamp_path) && File.read(stamp_path).strip == source_sig
+  next if existing_dbs.include?(worker_db) && stamp_matches
+
+  admin_conn.exec("DROP DATABASE IF EXISTS #{PG::Connection.quote_ident(worker_db)} WITH (FORCE)")
+  admin_conn.exec("CREATE DATABASE #{PG::Connection.quote_ident(worker_db)} TEMPLATE #{PG::Connection.quote_ident(base_db)}")
+  File.write(stamp_path, "#{source_sig}\n")
+end
+admin_conn.close
+
+redis_uri = URI.parse(ENV.fetch('REDIS_URL', 'redis://localhost:6379/1'))
+mutex = Mutex.new
+start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+threads = buckets.each_with_index.map do |bucket, zero_idx|
+  idx = zero_idx + 1
+  worker_db = worker_dbs[zero_idx]
+  worker_db_uri = base_uri.dup
+  worker_db_uri.path = "/#{worker_db}"
+
+  worker_redis_uri = redis_uri.dup
+  worker_redis_uri.path = "/#{((idx - 1) % 15) + 1}"
+
+  Thread.new do
+    env = {
+      'DATABASE_URL' => worker_db_uri.to_s,
+      'REDIS_URL' => worker_redis_uri.to_s,
+      'TEST_ENV_NUMBER' => idx.to_s
+    }
+    output, status = Open3.capture2e(
+      env,
+      'bundle', 'exec', 'rspec',
+      '-O', 'plus/engine/spec/rspec_fast.opts',
+      '--format', 'progress',
+      *bucket
+    )
+
+    lines = output.lines
+    examples_line = lines.reverse.find { |line| line.match?(/\b\d+\s+examples?,\s+\d+\s+failures?\b/) }&.strip
+    finished_line = lines.reverse.find { |line| line.start_with?('Finished in ') }&.strip
+    match = examples_line&.match(/(\d+)\s+examples?,\s+(\d+)\s+failures?/)
+
+    mutex.synchronize do
+      summary = examples_line || "exit #{status.exitstatus}"
+      timing = finished_line ? " (#{finished_line})" : ''
+      $stdout.puts "[worker #{idx}/#{workers}] #{summary}#{timing}"
+      $stdout.flush
+    end
+
+    {
+      idx: idx,
+      status: status,
+      output: output,
+      examples: match ? match[1].to_i : 0,
+      failures: match ? match[2].to_i : 0
+    }
+  end
+end
+
+results = threads.map(&:value)
+elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - start_time
+
+failed = results.reject { |result| result[:status].success? }
+if failed.any?
+  failed.each do |result|
+    warn "\n=== Worker #{result[:idx]}/#{workers} failed (exit #{result[:status].exitstatus}) ==="
+    warn result[:output]
+  end
+  exit 1
+end
+
+total_examples = results.sum { |result| result[:examples] }
+total_failures = results.sum { |result| result[:failures] }
+puts format("Parallel RSpec: %d examples, %d failures across %d workers in %.2fs.", total_examples, total_failures, workers, elapsed)
+exit(total_failures.zero? ? 0 : 1)

@@ -80,16 +80,9 @@ bin/rails zeitenplus:db:migrate
 See [`engine/CONVENTIONS.md`](engine/CONVENTIONS.md) and [`docs/UPGRADING.md`](docs/UPGRADING.md):
 
 ```sh
-./script/upstream
-docker compose -f dev/docker-compose.test.yml build
-docker compose -f dev/docker-compose.test.yml up -d db redis
-docker compose -f dev/docker-compose.test.yml run --rm test bash -lc '
-  npm ci --ignore-scripts && npm run copy:fonts &&
-  bin/rails db:drop db:create db:schema:load && bin/rails zeitenplus:db:migrate &&
-  bin/rails tailwindcss:build &&
-  bundle exec rspec plus/engine/spec
-'
-./script/docker_check
+./script/test                                  # prepare isolated DB/assets if needed + run engine specs
+./script/test plus/engine/spec/boot_spec.rb    # run a single spec file quickly
+./script/gate                                  # full local gate (engine + seam guards + RuboCop + docker_check)
 ```
 
 ## License
