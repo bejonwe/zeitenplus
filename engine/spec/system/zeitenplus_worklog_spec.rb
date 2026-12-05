@@ -211,10 +211,17 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
     visit organisation_time_sessions_path(organisation)
     expect(page).to have_css('#sidebar [data-plus-nav-item="worklog"]', wait: 10)
 
-    # Simulate ZEITENPLUS=0 where navigation_controller does not run and injected nav items are absent
-    page.execute_script("document.querySelectorAll('[data-plus-nav-item=\"worklog\"]').forEach((el) => el.remove())")
+    # Simulate ZEITENPLUS=0 where navigation_controller does not run and injected nav items are absent.
+    # Remove and count in one script: the controller's MutationObserver re-injects ~50ms later, so a
+    # separate have_no_css check races it on a loaded machine.
+    remaining = page.evaluate_script(<<~JS)
+      (() => {
+        document.querySelectorAll('[data-plus-nav-item="worklog"]').forEach((el) => el.remove())
+        return document.querySelectorAll('[data-plus-nav-item="worklog"]').length
+      })()
+    JS
 
-    expect(page).to have_no_css('[data-plus-nav-item="worklog"]')
+    expect(remaining).to eq(0)
     expect(page).to have_css('#sidebar a[href$="/time-tracking"]', text: 'Zeiten')
     expect(page).to have_css('#timeSessions')
   end

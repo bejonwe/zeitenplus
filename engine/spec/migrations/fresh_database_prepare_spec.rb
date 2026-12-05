@@ -150,7 +150,10 @@ RSpec.describe 'fresh database migration isolation' do
       'DATABASE_URL' => db_url,
       'RAILS_ENV' => 'test',
       'SCHEMA' => schema_path,
-      'PLUS_TABLES' => plus_tables.join(',')
+      'PLUS_TABLES' => plus_tables.join(','),
+      # Upstream eager-loads in test when CI is set; eager loading queries
+      # tables (e.g. Sortable#column_names) that an empty database lacks.
+      'CI' => nil
     }
     stdout, stderr, status = Open3.capture3(env, 'bundle', 'exec', 'ruby', '-e', script, chdir: Rails.root.to_s)
     raise "manual migration sequence failed (exit #{status.exitstatus}):\n#{stderr}\n#{stdout}" unless status.success?
@@ -162,7 +165,8 @@ RSpec.describe 'fresh database migration isolation' do
     env = {
       'DATABASE_URL' => db_url,
       'RAILS_ENV' => 'test',
-      'SCHEMA' => schema_path
+      'SCHEMA' => schema_path,
+      'CI' => nil
     }
     output, status = Open3.capture2e(env, 'bundle', 'exec', 'rails', 'db:prepare', chdir: Rails.root.to_s)
     raise "rails db:prepare failed (exit #{status.exitstatus}):\n#{output}" unless status.success?
@@ -181,10 +185,20 @@ RSpec.describe 'fresh database migration isolation' do
     recreate_temp_database!(@manual_db_name)
     recreate_temp_database!(@auto_db_name)
 
-    manual_thread = Thread.new { run_manual_migration_sequence!(@manual_db_url, schema_path) }
-    auto_thread = Thread.new { run_db_prepare!(@auto_db_url, schema_path) }
-    @manual_results = manual_thread.value
-    auto_thread.value
+    # Wait for both subprocesses before raising so after(:context) never drops
+    # a database one of them is still using.
+    threads = [
+      Thread.new { run_manual_migration_sequence!(@manual_db_url, schema_path) },
+      Thread.new { run_db_prepare!(@auto_db_url, schema_path) }
+    ]
+    threads.each do |t|
+      t.report_on_exception = false
+      t.join
+    rescue StandardError
+      nil
+    end
+    @manual_results = threads.first.value
+    threads.last.value
     @after_prepare = inspect_db(@auto_db_url)
   end
 
