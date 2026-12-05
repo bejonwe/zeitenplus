@@ -1,0 +1,43 @@
+<%# locals: (entry:) %>
+<% span_label = worklog_time_span_label(entry) %>
+<div class="zp-wl-list-row<%= ' zp-wl-list-row--billed' if entry.billed %>"
+     data-zp-block="true"
+     data-time-session-id="<%= entry.session.id %>"
+     data-editable="<%= worklog_entry_editable?(entry) %>"
+     data-project-tone="<%= worklog_project_tone(entry.project) %>"
+     data-action="click->plus--worklog#openPopover keydown->plus--worklog#openPopover"
+     tabindex="0"
+     role="button"
+     aria-expanded="false">
+  <div class="zp-wl-list-row-time">
+    <span><%= span_label || t('zeitenplus.worklog.list.unscheduled_time') %></span>
+    <span aria-hidden="true">&middot;</span>
+    <span><%= worklog_format_duration(entry.duration_minutes) %></span>
+  </div>
+
+  <div class="zp-wl-list-row-main">
+    <div class="zp-wl-list-row-meta">
+      <span class="zp-wl-project-dot" aria-hidden="true"></span>
+      <span class="zp-wl-block-project"><%= entry.project.name %></span>
+      <span class="zp-wl-block-subject">
+        <%= worklog_subject_tag(entry, empty_label: t('zeitenplus.worklog.entry.without_subject')) %>
+      </span>
+      <% if (tag_badge = worklog_first_tag_badge(entry)) %>
+        <span class="zp-wl-block-tags"><%= tag_badge %></span>
+      <% end %>
+      <span class="zp-wl-status-badge zp-wl-status-badge--<%= entry.billed ? 'billed' : 'unbilled' %>">
+        <%= t("zeitenplus.worklog.entry.#{entry.billed ? 'billed_badge' : 'unbilled_badge'}") %>
+      </span>
+    </div>
+
+    <% if entry.session.description.present? %>
+      <div class="zp-wl-list-row-desc"><%= entry.session.description %></div>
+    <% end %>
+  </div>
+
+  <div class="zp-wl-list-row-actions"
+       data-time-session-id="<%= entry.session.id %>"
+       data-editable="<%= worklog_entry_editable?(entry) %>"></div>
+
+  <template data-zp-popover-template><%= render 'zeitenplus/worklog/detail_popover', entry: entry %></template>
+</div>

@@ -14,9 +14,10 @@ RSpec.describe 'engine boot', type: :request do
     end
   end
 
-  it 'mounts the engine under /api/plus' do
-    expect(Rails.application.routes.routes.map { |route| route.path.spec.to_s })
-      .to include('/api/plus')
+  it 'mounts the engine under /api/plus and the worklog route under /org/' do
+    paths = Rails.application.routes.routes.map { |route| route.path.spec.to_s }
+    expect(paths).to include('/api/plus')
+    expect(paths).to include('/org/:organisation_id/zeiten-plus(.:format)')
   end
 
   it 'registers Devise Warden user serializers and engine routes after route load' do
@@ -46,11 +47,20 @@ RSpec.describe 'engine boot', type: :request do
     )['imports']
     expect(imports).to include('controllers/plus/time_span_controller')
     expect(imports).to include('controllers/plus/time_span_list_controller')
+    expect(imports).to include('controllers/plus/navigation_controller')
+    expect(imports).to include('controllers/plus/worklog_controller')
+  end
+
+  it 'puts the engine stylesheets on the asset path and precompile list' do
+    asset_paths = Rails.application.config.assets.paths.map(&:to_s)
+    expect(asset_paths).to include(Zeitenplus::Engine.root.join('app/assets/stylesheets').to_s)
+    expect(Rails.application.config.assets.precompile).to include('zeitenplus/worklog.css')
   end
 
   it 'autoloads the engine controllers' do
     expect(defined?(Zeitenplus::Api::V1::MeController)).to eq('constant')
     expect(defined?(Zeitenplus::Api::McpController)).to eq('constant')
+    expect(defined?(Zeitenplus::WorklogController)).to eq('constant')
   end
 
   it 'installs the hook registry through to_prepare' do

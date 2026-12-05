@@ -1,0 +1,33 @@
+<%# locals: (calendar:, worklog: nil) %>
+<div class="zp-wl-unscheduled">
+  <div class="zp-wl-unscheduled-axis"><%= t('zeitenplus.worklog.calendar.unscheduled_label') %></div>
+
+  <% calendar.columns.each do |column| %>
+    <div class="zp-wl-unscheduled-cell<%= ' zp-wl-unscheduled-cell--today' if column.is_today %>">
+      <% worklog_column_unscheduled(column, worklog).each do |entry| %>
+        <div class="zp-wl-unscheduled-chip<%= ' zp-wl-unscheduled-chip--billed' if entry.billed %>"
+             data-zp-block="true"
+             data-time-session-id="<%= entry.session.id %>"
+             data-editable="<%= worklog_entry_editable?(entry) %>"
+             data-project-tone="<%= worklog_project_tone(entry.project) %>"
+             data-action="click->plus--worklog#openPopover keydown->plus--worklog#openPopover"
+             tabindex="0"
+             role="button"
+             aria-expanded="false">
+          <div class="zp-wl-chip-main">
+            <span class="zp-wl-block-project"><%= entry.project.name %></span>
+            <% if (subject_tag = worklog_subject_tag(entry)) %>
+              <span class="zp-wl-block-subject"><%= subject_tag %></span>
+            <% end %>
+            <% if (tag_badge = worklog_first_tag_badge(entry)) %>
+              <span class="zp-wl-block-tags"><%= tag_badge %></span>
+            <% end %>
+          </div>
+          <span class="zp-wl-block-duration"><%= worklog_format_duration(entry.duration_minutes) %></span>
+
+          <template data-zp-popover-template><%= render 'zeitenplus/worklog/detail_popover', entry: entry %></template>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>

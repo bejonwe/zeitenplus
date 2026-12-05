@@ -1,0 +1,61 @@
+<%# locals: (worklog:, calendar:) %>
+<% if worklog.entries.empty? %>
+  <div class="zp-wl-list-empty" role="status">
+    <i class="bi bi-calendar-x" aria-hidden="true"></i>
+    <div class="zp-wl-empty-title"><%= t('zeitenplus.worklog.calendar.empty_title') %></div>
+    <div class="zp-wl-empty-body"><%= t('zeitenplus.worklog.calendar.empty_body') %></div>
+  </div>
+<% end %>
+
+<div class="zp-wl-calendar-shell"
+     style="--zp-day-count: <%= calendar.columns.size %>; --zp-grid-height: <%= calendar.total_height_px %>px;">
+  <div class="zp-wl-calendar-scroll">
+    <div class="zp-wl-cal-header">
+      <div class="zp-wl-cal-axis-spacer" aria-hidden="true"></div>
+      <% calendar.columns.each do |column| %>
+        <div class="zp-wl-cal-day-head<%= ' zp-wl-cal-day-head--today' if column.is_today %>">
+          <%= link_to worklog_path_for(current_organisation, worklog, view: 'calendar', range: 'day', date: column.date),
+                class: 'zp-wl-cal-day-link',
+                title: t('zeitenplus.worklog.calendar.day_drilldown_label', day: l(column.date, format: :zeitenplus_day_heading)),
+                aria: { label: t('zeitenplus.worklog.calendar.day_drilldown_label', day: l(column.date, format: :zeitenplus_day_heading)) } do %>
+            <span class="zp-wl-cal-day-name"><%= l(column.date, format: :zeitenplus_weekday) %></span>
+            <span class="zp-wl-cal-day-date"><%= l(column.date, format: :zeitenplus_day_num) %></span>
+          <% end %>
+          <span class="zp-wl-cal-day-total"><%= worklog_format_duration(column.total_minutes) %></span>
+        </div>
+      <% end %>
+    </div>
+
+    <% if calendar.has_unscheduled %>
+      <%= render 'zeitenplus/worklog/unscheduled_lane', worklog: worklog, calendar: calendar %>
+    <% end %>
+
+    <div class="zp-wl-cal-body" data-plus--worklog-target="grid">
+      <div class="zp-wl-cal-axis" aria-hidden="true">
+        <% calendar.hours.each do |hour| %>
+          <div class="zp-wl-cal-hour-label"><%= worklog_hour_label(hour) %></div>
+        <% end %>
+      </div>
+
+      <% calendar.columns.each do |column| %>
+        <div class="zp-wl-cal-day-col<%= ' zp-wl-cal-day-col--today' if column.is_today %>"
+             <% if column.is_today %>data-zp-is-today="true"<% end %>
+             data-date="<%= column.date.iso8601 %>">
+          <div class="zp-wl-cal-hour-lines" aria-hidden="true">
+            <% calendar.hours.size.times do %>
+              <div class="zp-wl-cal-hour-slot"></div>
+            <% end %>
+          </div>
+
+          <% if column.is_today %>
+            <div class="zp-wl-now-line" data-plus--worklog-target="nowLine" hidden aria-hidden="true"></div>
+          <% end %>
+
+          <% worklog_column_blocks(column).each do |block| %>
+            <%= render 'zeitenplus/worklog/calendar_block', block: block %>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</div>

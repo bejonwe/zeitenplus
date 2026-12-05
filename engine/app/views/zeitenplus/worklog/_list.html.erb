@@ -1,0 +1,30 @@
+<%# locals: (worklog:) %>
+<% if worklog.entries.empty? %>
+  <div class="zp-wl-list-empty" role="status">
+    <i class="bi bi-clock-history" aria-hidden="true"></i>
+    <h3 class="zp-wl-empty-title"><%= t('zeitenplus.worklog.list.empty_title') %></h3>
+    <p class="zp-wl-empty-body"><%= t('zeitenplus.worklog.list.empty_body') %></p>
+  </div>
+<% else %>
+  <div class="zp-wl-list">
+    <% worklog.entries_by_day.each do |day, entries| %>
+      <% next if entries.empty? %>
+
+      <section class="zp-wl-list-day">
+        <header class="zp-wl-list-day-head">
+          <h3 class="zp-wl-list-day-title"><%= l(day, format: :zeitenplus_day_heading) %></h3>
+          <div class="zp-wl-list-day-meta">
+            <span><%= t('zeitenplus.worklog.list.entries_count', count: entries.size) %></span>
+            <span><%= t('zeitenplus.worklog.list.day_total') %>: <%= worklog_format_duration(worklog.day_totals[day]) %></span>
+          </div>
+        </header>
+
+        <div class="zp-wl-list-rows">
+          <% entries.each do |entry| %>
+            <%= render 'zeitenplus/worklog/list_row', entry: entry %>
+          <% end %>
+        </div>
+      </section>
+    <% end %>
+  </div>
+<% end %>

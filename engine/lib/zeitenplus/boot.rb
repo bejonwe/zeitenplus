@@ -21,6 +21,7 @@ module Zeitenplus
       add_locales(engine)
       add_view_paths(engine)
       add_javascript(app, engine)
+      add_stylesheets(app, engine)
       mount_after_initialize(app, engine)
       install_hooks(app)
       true
@@ -111,6 +112,26 @@ module Zeitenplus
       app.importmap.draw(importmap) if app.respond_to?(:importmap) && app.importmap
     end
 
+    # The engine's stylesheets live outside the host app's app/assets/stylesheets
+    # tree, so both the Sprockets asset load path and explicit precompile list
+    # must include them for digest resolution in test and production.
+    def self.add_stylesheets(app, engine)
+      stylesheets = engine.root.join('app/assets/stylesheets')
+      return unless File.directory?(stylesheets)
+      return unless app.config.respond_to?(:assets)
+
+      paths = app.config.assets.paths
+      paths << stylesheets.to_s unless paths.include?(stylesheets.to_s)
+      return unless app.config.assets.respond_to?(:precompile)
+
+      sheets = Dir[stylesheets.join('zeitenplus/*.css')].sort.map do |file|
+        "zeitenplus/#{File.basename(file)}"
+      end
+      sheets.each do |sheet|
+        app.config.assets.precompile << sheet unless app.config.assets.precompile.include?(sheet)
+      end
+    end
+
     # The engine's routes file is not in the app's routes reloader (the engine's
     # :add_routing_paths never ran), so it is loaded via `load` each time routes
     # are drawn or reloaded.
@@ -128,6 +149,9 @@ module Zeitenplus
     def self.mount_after_initialize(app, engine)
       app.routes.prepend do
         mount engine => '/api/plus', as: :zeitenplus
+        get '/org/:organisation_id/zeiten-plus',
+            to: 'zeitenplus/worklog#index',
+            as: :zeitenplus_organisation_worklog
       end
       app.routes.append do
         Zeitenplus::Boot.load_routes(engine)
