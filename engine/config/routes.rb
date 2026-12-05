@@ -11,11 +11,12 @@ Zeitenplus::Engine.routes.draw do
       # R4 §1 — add/remove tag names on one ticket.
       post 'tickets/:id/tags', to: 'ticket_tags#update'
 
-      # R5 — a ticket's move impact and the move itself.
+      # R5 — a ticket's move impact and the move itself; sub-tasks read.
       resources :tickets, only: [] do
         member do
           get :move_preflight
           post :move
+          get :subtasks
         end
       end
 

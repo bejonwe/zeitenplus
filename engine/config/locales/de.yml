@@ -101,6 +101,9 @@ de:
       create_with_extras:
         status_not_allowed: "Der Status ist in diesem Projekt nicht erlaubt."
         assignee_not_allowed: "Mindestens eine zugewiesene Person darf diesem Projekt nicht zugewiesen werden."
+        parent_invalid: "parent_id muss eine UUID sein."
+        parent_not_found: "Kein übergeordnetes Ticket in diesem Projekt gefunden."
+        parent_mismatch: "Ein bestehendes Ticket mit dieser externen Referenz hat ein anderes übergeordnetes Ticket."
       tags:
         not_a_list: "add und remove müssen Listen von Tag-Namen sein (%{list} ist keine)."
         tag_invalid:

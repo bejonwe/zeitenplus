@@ -2,7 +2,7 @@
 
 Newest first. One entry per release.
 
-## 0.15.0 — Zeiten+ personal hours dashboard, calendar & sortable list
+## 0.16.0 — Zeiten+ personal hours dashboard, calendar & sortable list
 
 - Added `GET /org/:organisation_id/zeiten-plus` (`Zeitenplus::WorklogController#index`),
   inheriting `::Organisations::BaseController`, gated by
@@ -33,6 +33,25 @@ Newest first. One entry per release.
   `de`/`en` locale keys and named date formats, contract specs
   (`worklog_web_hook_spec.rb`, `tailwind_classes_spec.rb`), request specs, and
   headless Chrome E2E specs.
+
+## 0.15.0 — Sub-task support in REST+ and MCP+
+
+- `Zeitenplus::Tickets::CreateWithExtras` now accepts and validates `parent_id`
+  (checking UUID format via `Lalabase::Uuid` and same-project readability via
+  `Tickets::ReadableForToken`, refusing malformed input as `parent_invalid` and
+  missing, foreign-project, foreign-org, or out-of-reach parents identically as
+  `parent_not_found` with no existence leak) and includes `parent_id` in
+  `CreateWithExtras.payload` on both REST+ and MCP+. `parent_id` is validated
+  before the external-ref replay lookup, and a replay asking for a different
+  parent than the stored ticket has is refused as `parent_mismatch`.
+- MCP+ `create_ticket_plus` accepts optional `parent_id` for sub-task creation.
+- `Zeitenplus::Tickets::SubtasksListing` lists a ticket's direct sub-tasks
+  ordered by number with per-child nested `subtasks` counts, parent `progress`
+  (reusing `Tickets::SubtaskCountsCache`), `ancestors` (reusing
+  `Tickets::Ancestry`), and pagination (`ListPaging`).
+- Exposed via `GET /api/plus/v1/tickets/:id/subtasks` and MCP+ `list_subtasks`
+  (project-scoped, read-only, appended to `Zeitenplus::Tools::Registry::MCP`),
+  both bounded by `current_token.reach` and Pundit `:show?`.
 
 ## 0.14.0 — S7.4 start/end in the web time form and lists (R1 §5, §7)
 
