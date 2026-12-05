@@ -119,7 +119,16 @@ jobs:
 
       - name: Verify upstream stays untouched
         working-directory: upstream
-        run: git diff --exit-code db/schema.rb && test -z "$(git status --porcelain)"
+        # ruby/setup-ruby (bundler-cache) rewrites the tracked .bundle/config via
+        # `bundle config --local`; that is CI tooling, not an upstream edit.
+        run: |
+          git diff --exit-code db/schema.rb
+          dirty="$(git status --porcelain -- . ':(exclude).bundle/config')"
+          if [ -n "${dirty}" ]; then
+            echo "::error::upstream checkout was modified:"
+            echo "${dirty}"
+            exit 1
+          fi
 
   changes:
     if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.full_guards == true)
