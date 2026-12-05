@@ -81,6 +81,7 @@ if [ "${NEEDS_DB_PREP}" = "true" ] || [ "${NEEDS_ASSET_PREP}" = "true" ]; then
     -e DB_NAME="${DB_NAME}" \
     -e DATABASE_URL="${DB_URL}" \
     -e REDIS_URL="${REDIS_URL}" \
+    -e CI="${CI:-}" \
     -e NEEDS_DB_PREP="${NEEDS_DB_PREP}" \
     test bash -lc '
       set -euo pipefail
@@ -139,6 +140,7 @@ if [ "${USE_PARALLEL}" = "true" ]; then
   exec docker compose -f dev/docker-compose.test.yml run --rm --no-deps \
     -e DATABASE_URL="${DB_URL}" \
     -e REDIS_URL="${REDIS_URL}" \
+    -e CI="${CI:-}" \
     -e COVERAGE=0 \
     -e RSPEC_WORKERS="${RSPEC_WORKERS:-}" \
     test bundle exec ruby ../script/rspec_parallel "$@"
@@ -146,6 +148,7 @@ else
   exec docker compose -f dev/docker-compose.test.yml run --rm --no-deps \
     -e DATABASE_URL="${DB_URL}" \
     -e REDIS_URL="${REDIS_URL}" \
+    -e CI="${CI:-}" \
     -e COVERAGE="${COVERAGE:-0}" \
     test bundle exec rspec -O plus/engine/spec/rspec_fast.opts "$@"
 fi
