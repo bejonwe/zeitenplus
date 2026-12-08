@@ -117,6 +117,36 @@ RSpec.describe 'MCP+ time sessions', type: :request do
       expect(result['isError']).to be(true)
       expect(result.dig('_meta', 'lalabase/code')).to eq('invalid_input')
     end
+
+    it 'serializes tags, start_time and end_time with the plus serializer' do
+      ActsAsTenant.with_tenant(organisation) do
+        Zeitenplus::TimeSessionSpan.create!(time_session_id: own.id, start_time: '09:00', end_time: '10:00')
+        own.tag_list = ['KST ACME', 'beta']
+      end
+
+      result = call_tool('list_time_sessions', { project_id: project.id })
+
+      expect(result['isError']).to be_falsey
+      rows = payload(result)['data'].index_by { |row| row['id'] }
+      expect(rows[own.id]).to include(
+        'tags' => ['beta', 'kst acme'], 'start_time' => '09:00', 'end_time' => '10:00'
+      )
+      expect(rows[december.id]).to include('tags' => [], 'start_time' => nil, 'end_time' => nil)
+    end
+
+    it 'matches the REST GET /api/plus/v1/time_sessions payload for the same filters' do
+      ActsAsTenant.with_tenant(organisation) do
+        Zeitenplus::TimeSessionSpan.create!(time_session_id: own.id, start_time: '09:00', end_time: '10:00')
+        own.tag_list = ['KST ACME']
+      end
+
+      filters = { from: '2026-11-01', to: '2026-12-31', project_id: project.id }
+      get '/api/plus/v1/time_sessions', params: filters, headers: plus_auth_headers(write_token)
+      rest_body = json_body
+
+      result = call_tool('list_time_sessions', filters)
+      expect(payload(result)).to eq(rest_body)
+    end
   end
 
   describe 'update_time_session' do
