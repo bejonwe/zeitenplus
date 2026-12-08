@@ -28,8 +28,20 @@ module Zeitenplus
         Zeitenplus::TimeSessions::SpanWrite.call(
           time_session: record,
           start_time: plus[:start_time],
-          end_time: plus[:end_time]
+          end_time: plus[:end_time],
+          clear: plus[:clear_span].to_s == '1'
         )
+
+        return unless action_name == 'create'
+
+        active_id = plus[:active_time_session_id].to_s.strip
+        return unless active_id.present? && ::Lalabase::Uuid.valid?(active_id)
+
+        Zeitenplus::ActiveTimeSession.where(
+          id: active_id,
+          user_id: current_user.id,
+          organisation_id: current_organisation.id
+        ).delete_all
       end
     end
   end

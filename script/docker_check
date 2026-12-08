@@ -121,15 +121,19 @@ docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T web ./bi
 
 found_count="$(docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T db \
   psql -U zeitenplus -d zeitenplus -tAc \
-  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('plus_token_permissions', 'plus_external_refs', 'plus_email_routing_rules', 'plus_time_session_spans')" | tr -d '[:space:]')"
-test "${found_count}" = "4" || { echo "Expected 4 plus_* tables, found ${found_count}" >&2; exit 1; }
+  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('plus_token_permissions', 'plus_external_refs', 'plus_email_routing_rules', 'plus_time_session_spans', 'plus_active_time_sessions')" | tr -d '[:space:]')"
+test "${found_count}" = "5" || { echo "Expected 5 plus_* tables, found ${found_count}" >&2; exit 1; }
 
 echo "Checking precompiled Stimulus assets, worklog stylesheet, and asset host hygiene..."
 docker compose -p "${PROJECT_NAME}" -f "${TMP_DIR}/compose.yml" exec -T web bash -lc '
   ls public/assets/controllers/plus/time_span_controller-*.js >/dev/null
   ls public/assets/controllers/plus/time_span_list_controller-*.js >/dev/null
+  ls public/assets/controllers/plus/active_timer_controller-*.js >/dev/null
   ls public/assets/controllers/plus/navigation_controller-*.js >/dev/null
   ls public/assets/controllers/plus/worklog_controller-*.js >/dev/null
+  ls public/assets/zeitenplus/time_entry_math-*.js >/dev/null
+  ls public/assets/zeitenplus/time_entry_i18n-*.js >/dev/null
+  ls public/assets/zeitenplus/time_entry_styles-*.js >/dev/null
   ls public/assets/zeitenplus/worklog-*.css >/dev/null
   rc=0
   grep -rliE "//([a-z0-9-]+\.)*lalabase\.com" public/assets || rc=$?

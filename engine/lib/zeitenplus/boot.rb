@@ -101,7 +101,10 @@ module Zeitenplus
           modules = Dir[javascript.join('controllers/plus/*.js')].sort.map do |file|
             "controllers/plus/#{File.basename(file)}"
           end
-          app.config.assets.precompile.concat(modules)
+          shared_modules = Dir[javascript.join('zeitenplus/*.js')].sort.map do |file|
+            "zeitenplus/#{File.basename(file)}"
+          end
+          app.config.assets.precompile.concat(modules + shared_modules)
         end
       end
 

@@ -23,6 +23,7 @@
          data-plus--worklog-px-per-hour-value="<%= @calendar&.px_per_hour || 60 %>"
          data-plus--worklog-today-iso-value="<%= @worklog.today.iso8601 %>"
          data-plus--worklog-time-zone-value="<%= current_user.time_zone.tzinfo.name %>">
+      <div class="zp-te-worklog-active-slot" data-zp-active-slot="worklog" hidden></div>
       <%= render 'zeitenplus/worklog/toolbar', worklog: @worklog %>
 
       <% if @worklog.view == 'calendar' %>
