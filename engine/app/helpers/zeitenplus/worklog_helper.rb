@@ -156,9 +156,9 @@ module Zeitenplus
       )
 
       if entry.subject_linkable
-        link_to(content, presentation.path, class: 'zp-wl-subject-link', data: { turbo_frame: '_top' })
+        link_to(content, presentation.path, class: 'zp-wl-subject-link', title: presentation.label, data: { turbo_frame: '_top' })
       else
-        tag.span(content, class: 'zp-wl-subject-text')
+        tag.span(content, class: 'zp-wl-subject-text', title: presentation.label)
       end
     end
 

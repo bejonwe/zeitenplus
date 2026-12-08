@@ -334,6 +334,53 @@ RSpec.describe 'Zeiten+ personal worklog', type: :request do
       expect(response).to have_http_status(:ok)
       expect(doc.css('.zp-wl-cal-day-head').size).to eq(1)
     end
+
+    it 'renders compact (<= 30m) calendar blocks with clickable subject link, plain-text fallback, and project-only fallback' do
+      join_org(user, member_role)
+      open_project = create_project('Compact Open')
+      closed_project = create_project('Compact Closed')
+      grant_project_access(user, open_project, tickets: 'read_only', meetings: 'read_only', can_view_own: true)
+      grant_project_access(user, closed_project, tickets: 'no_access', meetings: 'no_access', can_view_own: true)
+
+      open_ticket = with_tenant { create(:ticket, organisation: organisation, project: open_project, creator: user, title: 'Clickable Compact Ticket') }
+      closed_ticket = with_tenant { create(:ticket, organisation: organisation, project: closed_project, creator: user, title: 'Hidden Compact Ticket') }
+
+      s_link = book_session(
+        project: open_project, date: today, duration: 30, start_time: '09:00', end_time: '09:30', ticket: open_ticket
+      )
+      s_plain = book_session(
+        project: closed_project, date: today, duration: 15, start_time: '10:00', end_time: '10:15', ticket: closed_ticket
+      )
+      s_no_subject = book_session(
+        project: open_project, date: today, duration: 30, start_time: '11:00', end_time: '11:30', description: 'Internal work'
+      )
+
+      sign_in user
+      get worklog_path
+
+      expect(response).to have_http_status(:ok)
+
+      link_block = doc.at_css(".zp-wl-block.zp-wl-block--compact[data-time-session-id='#{s_link.id}']")
+      expect(link_block).to be_present
+      link = link_block.at_css('.zp-wl-block-compact-label a.zp-wl-subject-link')
+      expect(link).to be_present
+      expect(link['data-turbo-frame']).to eq('_top')
+      expect(link['title']).to include("##{open_ticket.number}", 'Clickable Compact Ticket')
+      expect(link.text).to include("##{open_ticket.number}", 'Clickable Compact Ticket')
+
+      plain_block = doc.at_css(".zp-wl-block.zp-wl-block--compact[data-time-session-id='#{s_plain.id}']")
+      expect(plain_block).to be_present
+      expect(plain_block.at_css('.zp-wl-block-compact-label a.zp-wl-subject-link')).to be_nil
+      plain_text = plain_block.at_css('.zp-wl-block-compact-label .zp-wl-subject-text')
+      expect(plain_text).to be_present
+      expect(plain_text['title']).to include("##{closed_ticket.number}", 'Hidden Compact Ticket')
+      expect(plain_text.text).to include('Hidden Compact Ticket')
+
+      no_subject_block = doc.at_css(".zp-wl-block.zp-wl-block--compact[data-time-session-id='#{s_no_subject.id}']")
+      expect(no_subject_block).to be_present
+      expect(no_subject_block.at_css('.zp-wl-block-compact-label .zp-wl-block-project').text).to eq('Compact Open')
+      expect(no_subject_block.at_css('.zp-wl-block-compact-label .zp-wl-block-subject')).to be_nil
+    end
   end
 
   describe 'list view and default sorting' do

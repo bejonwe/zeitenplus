@@ -266,14 +266,35 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
     unscheduled = book(
       date: today, duration: 30, description: 'Unscheduled call'
     )
+    compact_thirty_ticket = book(
+      date: today, duration: 30, start_time: '13:00', end_time: '13:30',
+      ticket: ticket, description: 'Compact 30m ticket entry'
+    )
+    compact_fifteen_ticket = book(
+      date: today, duration: 15, start_time: '14:00', end_time: '14:15',
+      ticket: ticket, description: 'Compact 15m ticket entry'
+    )
+    compact_project_only = book(
+      date: today, duration: 30, start_time: '15:00', end_time: '15:30',
+      description: 'Compact 30m project-only entry'
+    )
+    compact_overlap_a = book(
+      date: today, duration: 30, start_time: '16:00', end_time: '16:30',
+      ticket: ticket, description: 'Compact overlap A'
+    )
+    compact_overlap_b = book(
+      date: today, duration: 30, start_time: '16:00', end_time: '16:30',
+      ticket: ticket, description: 'Compact overlap B'
+    )
 
     page.driver.browser.manage.window.resize_to(1440, 1080)
     visit zeitenplus_organisation_worklog_path(organisation)
     wait_for_stimulus('.zp-wl-workspace', 'plus--worklog')
     expect(page).to have_css(".zp-wl-unscheduled-chip[data-time-session-id='#{unscheduled.id}']", wait: 10)
     expect(page).to have_css(".zp-wl-block[data-time-session-id='#{ninety_billed.id}']", wait: 10)
+    expect(page).to have_css(".zp-wl-block[data-time-session-id='#{compact_overlap_b.id}']", wait: 10)
 
-    geometry = page.evaluate_script(<<~JS)
+    inspect_layout = <<~JS
       (() => {
         const axis = document.querySelector('.zp-wl-unscheduled-axis');
         const axisOverflow = axis ? axis.scrollWidth > axis.clientWidth + 1 : true;
@@ -293,15 +314,30 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
               return {
                 cls: child.className,
                 height: r.height,
-                bottomOverflow: r.bottom - blockRect.bottom
+                bottomOverflow: r.bottom - blockRect.bottom,
+                rightOverflow: r.right - blockRect.right
               };
             });
+
+          const compactLabel = block.querySelector('.zp-wl-block-compact-label');
+          const compactLink = block.querySelector('.zp-wl-block-compact-label a.zp-wl-subject-link');
+          const compactProject = block.querySelector('.zp-wl-block-compact-label .zp-wl-block-project');
+          const duration = block.querySelector('.zp-wl-block-duration');
 
           return {
             id: block.dataset.timeSessionId,
             blockHeight: blockRect.height,
+            blockWidth: blockRect.width,
+            blockScrollOverflow: block.scrollWidth > block.clientWidth + 1,
             headOverflow,
-            rowChecks
+            rowChecks,
+            compactLabelDisplay: compactLabel ? getComputedStyle(compactLabel).display : null,
+            compactLabelBorderLeftWidth: compactLabel ? getComputedStyle(compactLabel).borderLeftWidth : null,
+            compactLinkDisplay: compactLink ? getComputedStyle(compactLink).display : null,
+            compactLinkWidth: compactLink ? compactLink.getBoundingClientRect().width : 0,
+            compactProjectDisplay: compactProject ? getComputedStyle(compactProject).display : null,
+            compactProjectWidth: compactProject ? compactProject.getBoundingClientRect().width : 0,
+            durationDisplay: duration ? getComputedStyle(duration).display : null
           };
         });
 
@@ -309,17 +345,78 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
       })()
     JS
 
+    geometry = page.evaluate_script(inspect_layout)
+
     expect(geometry['axisOverflow']).to be(false)
     expect(geometry['blocks'].map { |b| b['id'] }).to include(
-      short_block.id, overlap_long.id, overlap_short.id, ninety_billed.id
+      short_block.id, overlap_long.id, overlap_short.id, ninety_billed.id,
+      compact_thirty_ticket.id, compact_fifteen_ticket.id, compact_project_only.id,
+      compact_overlap_a.id, compact_overlap_b.id
     )
 
     geometry['blocks'].each do |block|
       expect(block['headOverflow']).to be(false), "Header overflowed in block #{block.inspect}"
+      expect(block['blockScrollOverflow']).to be(false), "Block horizontally overflowed in #{block.inspect}"
       block['rowChecks'].each do |row|
         expect(row['bottomOverflow']).to be <= 0.5, "Row #{row['cls']} clipped at bottom in #{block.inspect}"
+        expect(row['rightOverflow']).to be <= 0.5, "Row #{row['cls']} clipped at right in #{block.inspect}"
         expect(row['height']).to be >= 12, "Row #{row['cls']} was vertically squished in #{block.inspect}"
       end
     end
+
+    blocks_by_id = geometry['blocks'].index_by { |b| b['id'] }
+    [compact_thirty_ticket.id, compact_fifteen_ticket.id].each do |id|
+      blk = blocks_by_id.fetch(id)
+      expect(blk['compactLabelDisplay']).not_to eq('none')
+      expect(blk['compactLabelBorderLeftWidth']).to eq('1px')
+      expect(blk['compactLinkDisplay']).not_to eq('none')
+      expect(blk['compactLinkWidth']).to be > 20
+      expect(blk['compactProjectDisplay']).to eq('none')
+    end
+
+    project_only_blk = blocks_by_id.fetch(compact_project_only.id)
+    expect(project_only_blk['compactLabelDisplay']).not_to eq('none')
+    expect(project_only_blk['compactProjectDisplay']).not_to eq('none')
+    expect(project_only_blk['compactProjectWidth']).to be > 20
+
+    [compact_overlap_a.id, compact_overlap_b.id].each do |id|
+      blk = blocks_by_id.fetch(id)
+      expect(blk['compactLabelDisplay']).to eq('none')
+    end
+
+    # Switch to Week (7 cols): duration hides on narrow compact columns while ticket link stays visible
+    find('.zp-wl-segmented a', text: /\A#{Regexp.escape(I18n.t('zeitenplus.worklog.toolbar.range_week', locale: :en))}\b/).click
+    expect(page).to have_css('.zp-wl-cal-day-head', count: 7, wait: 10)
+    expect(page).to have_css(".zp-wl-block[data-time-session-id='#{compact_thirty_ticket.id}']", wait: 10)
+    week_blocks = page.evaluate_script(inspect_layout)['blocks'].index_by { |b| b['id'] }
+    week_compact = week_blocks.fetch(compact_thirty_ticket.id)
+    expect(week_compact['durationDisplay']).to eq('none')
+    expect(week_compact['compactLinkDisplay']).not_to eq('none')
+    expect(week_compact['compactLinkWidth']).to be > 20
+
+    # Switch to Day (1 col): wide compact block shows both project and clickable ticket link
+    find('.zp-wl-segmented a', text: /\A#{Regexp.escape(I18n.t('zeitenplus.worklog.toolbar.range_day', locale: :en))}\z/).click
+    expect(page).to have_css('.zp-wl-cal-day-head', count: 1, wait: 10)
+    expect(page).to have_css(".zp-wl-block[data-time-session-id='#{compact_thirty_ticket.id}']", wait: 10)
+    day_blocks = page.evaluate_script(inspect_layout)['blocks'].index_by { |b| b['id'] }
+    day_compact = day_blocks.fetch(compact_thirty_ticket.id)
+    expect(day_compact['compactProjectDisplay']).not_to eq('none')
+    expect(day_compact['compactProjectWidth']).to be > 20
+    expect(day_compact['compactLinkDisplay']).not_to eq('none')
+    expect(day_compact['compactLinkWidth']).to be > 20
+
+    # Clicking time opens popover; clicking ticket link navigates to ticket without opening popover
+    wait_for_stimulus('.zp-wl-workspace', 'plus--worklog')
+    find(".zp-wl-block[data-time-session-id='#{compact_thirty_ticket.id}'] .zp-wl-block-time").click
+    expect(page).to have_css('.zp-wl-popover:not([hidden])', wait: 5)
+    find('body').send_keys(:escape)
+    expect(page).to have_no_css('.zp-wl-popover:not([hidden])', wait: 5)
+
+    find(".zp-wl-block[data-time-session-id='#{compact_thirty_ticket.id}'] a.zp-wl-subject-link").click
+    expect(page).to have_current_path(
+      %r{/projects/#{Regexp.escape(project.id)}/tickets(?:/#{Regexp.escape(ticket.id)}|\?.*ticket_id=#{Regexp.escape(ticket.id)})},
+      wait: 10
+    )
+    expect(page).to have_text(ticket.title, wait: 10)
   end
 end

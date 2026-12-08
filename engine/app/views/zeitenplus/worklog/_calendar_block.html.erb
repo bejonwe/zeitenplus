@@ -19,14 +19,17 @@
      role="button"
      aria-expanded="false">
   <% if density == 'compact' %>
+    <% subject_tag = worklog_subject_tag(entry) %>
     <% if (span_label = worklog_time_span_label(entry)) %>
       <span class="zp-wl-block-time"><%= span_label %></span>
     <% end %>
     <span class="zp-wl-block-duration"><%= worklog_format_duration(entry.duration_minutes) %></span>
-    <span class="zp-wl-block-project"><%= entry.project.name %></span>
-    <% if (subject_tag = worklog_subject_tag(entry)) %>
-      <span class="zp-wl-block-subject"><%= subject_tag %></span>
-    <% end %>
+    <span class="zp-wl-block-compact-label">
+      <span class="zp-wl-block-project"><%= entry.project.name %></span>
+      <% if subject_tag %>
+        <span class="zp-wl-block-subject"><%= subject_tag %></span>
+      <% end %>
+    </span>
   <% else %>
     <div class="zp-wl-block-head">
       <% if (span_label = worklog_time_span_label(entry)) %>
