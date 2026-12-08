@@ -76,7 +76,7 @@ module Zeitenplus
 
         json_result(
           {
-            data: page.rows.map { |session| ::TimeSessions::Serializer.row(session) },
+            data: page.rows.map { |session| ::Zeitenplus::TimeSessions::Serializer.row(session) },
             meta: { page: page.page, per_page: page.per_page, total: page.total,
                     total_minutes: page.total_minutes }
           }
