@@ -47,8 +47,12 @@ RSpec.describe 'engine boot', type: :request do
     )['imports']
     expect(imports).to include('controllers/plus/time_span_controller')
     expect(imports).to include('controllers/plus/time_span_list_controller')
+    expect(imports).to include('controllers/plus/active_timer_controller')
     expect(imports).to include('controllers/plus/navigation_controller')
     expect(imports).to include('controllers/plus/worklog_controller')
+    expect(imports).to include('zeitenplus/time_entry_math')
+    expect(imports).to include('zeitenplus/time_entry_i18n')
+    expect(imports).to include('zeitenplus/time_entry_styles')
   end
 
   it 'puts the engine stylesheets on the asset path and precompile list' do

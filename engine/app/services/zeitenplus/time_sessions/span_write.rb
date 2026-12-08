@@ -20,18 +20,25 @@ module Zeitenplus
     class SpanWrite
       CLOCK = /\A(\d{1,2}):(\d{2})\z/
 
-      def self.call(time_session:, start_time:, end_time:)
-        new(time_session: time_session, start_time: start_time, end_time: end_time).call
+      def self.call(time_session:, start_time:, end_time:, clear: false)
+        new(time_session: time_session, start_time: start_time, end_time: end_time, clear: clear).call
       end
 
-      def initialize(time_session:, start_time:, end_time:)
+      def initialize(time_session:, start_time:, end_time:, clear: false)
         @time_session = time_session
         @start_time = start_time
         @end_time = end_time
+        @clear = clear
       end
 
-      # The saved span, or nil when the input was not a span and nothing changed.
+      # The saved span, or nil when the input was not a span and nothing changed
+      # (or when an explicit clear removed the existing span).
       def call
+        if @clear && @start_time.to_s.strip.empty? && @end_time.to_s.strip.empty?
+          Zeitenplus::TimeSessionSpan.find_by(time_session_id: @time_session.id)&.destroy!
+          return nil
+        end
+
         start = parse(@start_time)
         finish = parse(@end_time)
         return nil if start.nil? || finish.nil? || finish <= start
