@@ -1,14 +1,54 @@
-# Changelog — zeitenplus engine
+# Changelog
 
-Newest first. One entry per release.
+All notable changes to **Zeiten+** are documented in this file.
 
-## 0.16.0 — Zeiten+ personal hours dashboard, calendar & sortable list
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Zeiten+ uses
+two-axis versioning (`SemVer` for Zeiten+ paired with the pinned Lalabase CalVer in
+[`UPSTREAM_VERSION`](UPSTREAM_VERSION)) — see [`docs/VERSIONING.md`](docs/VERSIONING.md).
+
+## [Unreleased]
+
+## [0.17.0] - 2026-12-08 (Lalabase 2026.12.1)
+
+### Added
+
+- Live work timer (`Start working` / `Arbeit starten`) backed by `plus_active_time_sessions`,
+  Pundit policy, `/api/plus/time_sessions/active` browser JSON endpoints, atomic `ActiveFinish`
+  booking, quick play/live pills across ticket rows, Kanban cards, Overview rows, mobile rows,
+  and headers, plus a `#sidebar` active-work tray, worklog banner, and Quick Finish modal (#6).
+- Redesigned centered responsive time-entry modal and enhanced `/time-tracking` modals with live
+  bidirectional `Start`/`End`/`Duration` calculation, quick duration chips (`15m`–`2h`), `Now`
+  shortcuts, span clearing, and Light/Dark/Pop theme support (#6).
+- Two-axis versioning and release workflow (`docs/VERSIONING.md`, `script/release`, root
+  `CHANGELOG.md`, and automated GitHub Releases on `v*` tags).
+
+### Fixed
+
+- MCP+ `list_time_sessions` now uses `Zeitenplus::TimeSessions::Serializer.row`, returning
+  `tags`, `start_time`, and `end_time` in parity with REST `GET /api/plus/v1/time_sessions` (#5).
+- Worklog calendar axis width and responsive `@container` block layout prevent clipping of
+  `UNSCHEDULED` / `OHNE UHRZEIT` labels and overlapping block metadata (#7).
+- CI and local test suite performance and reliability improvements (parallel RSpec workers, warm
+  caches, Bootstrap Icons font guard, flake fixes).
+
+### Changed
+
+- Reworked `README.md` with expandable feature sections and screenshots under `docs/screenshots/`
+  (#7), updated `engine/API.md` with active-timer session routes, and removed internal planning
+  identifiers.
+
+### Upgrade notes
+
+- Adds migration `20261208120000_create_plus_active_time_sessions` (`plus_active_time_sessions`);
+  runs automatically via `db:prepare` or `bin/rails zeitenplus:db:migrate`.
+
+## [0.16.0] - 2026-12-05 (Lalabase 2026.12.1)
 
 - Added `GET /org/:organisation_id/zeiten-plus` (`Zeitenplus::WorklogController#index`),
   inheriting `::Organisations::BaseController`, gated by
   `TimeSessionNavigationService#can_show_all_time_sessions_menu?`, and scoped to
   `current_user`'s own non-deleted entries through `policy_scope(::TimeSession)`
-  across both billed and unbilled bookings.
+  across both billed and unbilled bookings (#4).
 - Added Tier B navigation injection (`controllers/plus/navigation_controller.js`)
   for **Zeiten+** right below **Zeiten** in `#sidebar`, in core's Times subnav
   tab strip, and in `mobile/more`, plus core's `organisations/shared/subnav` on
@@ -34,7 +74,7 @@ Newest first. One entry per release.
   (`worklog_web_hook_spec.rb`, `tailwind_classes_spec.rb`), request specs, and
   headless Chrome E2E specs.
 
-## 0.15.0 — Sub-task support in REST+ and MCP+
+## [0.15.0] - 2026-12-05 (Lalabase 2026.12.1)
 
 - `Zeitenplus::Tickets::CreateWithExtras` now accepts and validates `parent_id`
   (checking UUID format via `Lalabase::Uuid` and same-project readability via
@@ -43,7 +83,7 @@ Newest first. One entry per release.
   `parent_not_found` with no existence leak) and includes `parent_id` in
   `CreateWithExtras.payload` on both REST+ and MCP+. `parent_id` is validated
   before the external-ref replay lookup, and a replay asking for a different
-  parent than the stored ticket has is refused as `parent_mismatch`.
+  parent than the stored ticket has is refused as `parent_mismatch` (#3).
 - MCP+ `create_ticket_plus` accepts optional `parent_id` for sub-task creation.
 - `Zeitenplus::Tickets::SubtasksListing` lists a ticket's direct sub-tasks
   ordered by number with per-child nested `subtasks` counts, parent `progress`
@@ -53,7 +93,7 @@ Newest first. One entry per release.
   (project-scoped, read-only, appended to `Zeitenplus::Tools::Registry::MCP`),
   both bounded by `current_token.reach` and Pundit `:show?`.
 
-## 0.14.0 — S7.4 start/end in the web time form and lists (R1 §5, §7)
+## [0.14.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - The core time form gains two optional time inputs (`plus[start_time]`,
   `plus[end_time]`) through the engine's own Stimulus module. Typing both fills
@@ -65,7 +105,7 @@ Newest first. One entry per release.
   acting creator. The fields travel under `plus[…]`, so the core strong
   parameters, actor and response are untouched. A pair that disagrees with the
   entry's duration keeps the start and derives the end; a span crossing midnight
-  is dropped (R1 §3).
+  is dropped.
 - Session-authenticated read routes (normal login, active membership, tenant and
   `TimeSessionPolicy`, no personal access token):
   `GET /api/plus/time_sessions/:id/span` and
@@ -77,7 +117,8 @@ Newest first. One entry per release.
   `Zeitenplus::Boot` draws the map, because the engine's initializers do not
   run. The core's `eagerLoadControllersFrom("controllers")` therefore loads the
   modules in test and production too, not only in development.
-## 0.13.0 — S5 time-entry tags, S7.2 booking and reads (R4 §2–3 time part, R1 §3–5)
+
+## [0.13.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `Zeitenplus::TimeSessions::Booking` is the one booking rule of the plus
   surfaces: start/end (`"HH:MM"`, wall clock of the billing day) derive the
@@ -85,7 +126,7 @@ Newest first. One entry per release.
   an end at or before the start is `end_not_after_start`, a lone start or end
   without the other half and without a duration is `incomplete_time_range`, and
   a start plus a duration derives the end (a derived end past midnight writes
-  no span, the S7.1 rule). `duration_missing` stays the core rule. A booking
+  no span). `duration_missing` stays the core rule. A booking
   with start/end keeps the core `TimeSessions::Booking` and
   `Actors::SaveTimeSession`; the span and the tag list are written in the same
   transaction. An overlapping entry of the same creator on the same day is a
@@ -101,15 +142,14 @@ Newest first. One entry per release.
   nothing.
 - `Zeitenplus::TimeSessions::Serializer` adds `tags`, `start_time` and
   `end_time` to every plus time read (list, show, create and update answer).
-  `tag=` filtering in the S4 listing already matches taggings on the entry and
-  on its ticket and is kept.
+  `tag=` filtering already matches taggings on the entry and on its ticket.
 - MCP+ `create_time_session_plus` (ticket_id, duration or start/end,
   occurred_on, description, customer_description, tags) and the extended
   `update_time_session`, both token-scoped, record-mode, mutating and appended
   to the Registry; they answer the same row plus `warnings` as REST.
-- German and English strings for the new refusals; `plus_version` is 0.10.0.
+- German and English strings for the new refusals.
 
-## 0.12.0 — S7.3 backfill of start/end from descriptions (R1 §6)
+## [0.12.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `Zeitenplus::TimeSessions::SpanBackfill` reads a leading
   `HH:MM–HH:MM · ` (en dash or hyphen, optional leading whitespace) from a
@@ -124,7 +164,7 @@ Newest first. One entry per release.
   aborts. Reads `TimeSession.unscoped`, so soft-deleted entries are covered
   for a later restore.
 
-## 0.11.0 — S3 ticket create with extras (R7)
+## [0.11.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `Zeitenplus::Tickets::CreateWithExtras` creates a ticket through the core
   `Actors::SaveTicket` path with its own params: the initial status travels in
@@ -156,7 +196,7 @@ Newest first. One entry per release.
   assignees writes. Tags record no activity, as the core tag write does not.
   A refused call records nothing.
 
-## 0.10.0 — S2 move ticket (R5)
+## [0.10.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `Zeitenplus::Tickets::MoveRequest` wraps `Actors::MoveTicket`: it resolves
   the target inside the ticket's organisation and the token's reach, refuses the
@@ -171,7 +211,8 @@ Newest first. One entry per release.
 - MCP+ `move_ticket` (`ticket_id` or `number`, `target_project_id`, `dry_run`):
   mutating, record-authorized, hidden from read-only tokens; `dry_run: true`
   returns the impact and writes nothing.
-## 0.9.0 — S12 engine support for the n8n email pipeline (R8 option A)
+
+## [0.9.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `plus_external_refs` (organisation, polymorphic ticket/post, kind, value;
   unique per organisation + kind + value) and `Zeitenplus::ExternalRef`.
@@ -191,8 +232,9 @@ Newest first. One entry per release.
 - `plus_email_routing_rules` (organisation, position, sender/subject pattern,
   project) with ordered GET and admin-guarded POST/PATCH/DELETE; invalid
   patterns and foreign projects answer coded refusals.
-- German and English strings; `plus_version` is now 0.9.0.
-## 0.8.0 — S6 tag directory, S11 tag rename/merge/delete (R4 §4–5)
+- German and English strings.
+
+## [0.8.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `GET /api/plus/v1/organisations/:id/tags`: every tag of an organisation with
   its usage counts (tickets, time entries, notes, documents) and the sum, by
@@ -201,12 +243,13 @@ Newest first. One entry per release.
 - `PATCH …/tags/:id` (name) through `Actors::RenameTag`, `POST …/tags/:id/merge`
   (`into:`) through `Actors::MergeTags`, `DELETE …/tags/:id` through the new
   `Zeitenplus::Actors::DestroyTag`, which removes every tagging and records an
-  activity with the counts per type. All three need the R9 permission
+  activity with the counts per type. All three need the `admin_writes` permission
   (`require_admin_writes!`) and the account-admin TagPolicy.
 - MCP+ `list_tags` (read, same rows as REST) plus `rename_tag`, `merge_tags`
   and `delete_tag` (admin, `delete_tag` needs `confirm: true`), sharing
   `Zeitenplus::Tags::Admin` with REST.
-## 0.7.0 — S10 status options (R3)
+
+## [0.7.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `Zeitenplus::Actors::SaveTicketAttributeOption`: add or update ONE option of
   a select/multiselect definition (value, de/en labels, hex colour, System
@@ -217,11 +260,12 @@ Newest first. One entry per release.
   (tickets move, then the source option is removed).
 - REST under `/api/plus/v1`: `POST …/ticket_attribute_definitions/:definition_id/options`,
   `PATCH …/options/:value`, `POST …/options/:value/merge` (`{ into: }`). The
-  definition is addressed by id or name (`status`); writes need the R9 admin
+  definition is addressed by id or name (`status`); writes need the `admin_writes`
   grant and `ProjectPolicy#update?`, and carry `Idempotency-Key`.
 - MCP+ `upsert_status_option` (with `apply_to_all_projects` and per-project
   results) and `merge_status_option`, both admin-only and mutating.
-## 0.6.0 — S7.1 time span sidecar and write interception
+
+## [0.6.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `plus_time_session_spans`: one row per time entry (time_session_id is the
   primary key and a cascading FK), `start_time`/`end_time` as wall-clock
@@ -235,9 +279,8 @@ Newest first. One entry per release.
   logs the time entry ID.
 - Contract spec pins the core web/REST/MCP/billing write paths and rejects a
   bulk `update_all` that would change a time entry's duration.
-- No booking API, read surface or web form yet (S7.2–S7.4).
 
-## 0.5.0 — S4 time entries (R6)
+## [0.5.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `Zeitenplus::TimeSessions::Listing` filters `from`, `to`, `project_id`,
   `ticket_id`, `tag`, `creator=me|all`, `billed=true|false|any` and pages (max
@@ -252,7 +295,7 @@ Newest first. One entry per release.
   (`confirm: true`), appended to the registry and sharing the same listing and
   write rules as REST.
 
-## 0.4.0 — S1 ticket tags (R4 §1, §3 ticket part)
+## [0.4.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `Zeitenplus::Tickets::TagChange`: add and/or remove tag names on one
   ticket, normalised like `Taggable` (lowercase, trimmed, blanks dropped,
@@ -269,44 +312,43 @@ Newest first. One entry per release.
   by `ticket_id` or `project_id` + `number` and is hidden from a read-only
   token.
 - Known gap: core writes no `Activity` for a tag change (the web bulk change
-  does not either), so neither does this rule; the requirement's "activity
-  recorded" is not met by the core behaviour it must match.
+  does not either), so neither does this rule.
 
-## 0.3.0 — S9 projects (R2)
+## [0.3.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `Zeitenplus::Actors::CreateProject` does what the web create does (save,
   `Projects::DefaultAttributeService`, `Projects::DefaultSmartFolderService`) in
   one transaction; `Zeitenplus::Actors::UpdateProject` writes name and
   description. The core controller stays untouched; a spec compares both results.
 - `POST /api/plus/v1/organisations/:organisation_id/projects` (201, the core
-  project shape) and `PATCH /api/plus/v1/projects/:id`. Both are R9 admin writes,
-  Pundit-authorized and bounded by the token's reach; a project-scoped token may
-  not create projects, an organisation outside the reach answers 404.
+  project shape) and `PATCH /api/plus/v1/projects/:id`. Both are `admin_writes`
+  endpoints, Pundit-authorized and bounded by the token's reach; a project-scoped
+  token may not create projects, an organisation outside the reach answers 404.
 - MCP+ `create_project` and `update_project`, appended to the registry, admin and
   mutating, with the grant checked again inside the tool.
 - Refusals are coded (`name_taken`, `name_invalid`, `project_scoped`), never model
   messages; repeated writes replay through the shared idempotency store.
 
-## 0.2.0 — S8 admin permission (R9)
+## [0.2.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `plus_token_permissions` (one row per personal access token, `admin_writes`
   default false) and `Zeitenplus::Permissions.admin_writes?`: true only for a
   write token that is not a device token and holds the grant.
 - `bin/rake 'plus:tokens:grant_admin[<id>]'`, `revoke_admin[<id>]` and
   `plus:tokens:list`.
-- `GET /api/plus/v1/me` reports the real `admin_writes`; MCP+ hides admin tools
+- `GET /api/plus/v1/me` reports `admin_writes`; MCP+ hides admin tools
   from tokens without it, immediately after a revoke.
 - `Zeitenplus::Api::V1::BaseController#require_admin_writes!` for the
-  configuration endpoints of the later steps.
+  configuration endpoints.
 
-## 0.1.0 — S0.2 engine skeleton and MCP+
+## [0.1.0] - 2026-12-03 (Lalabase 2026.12.1)
 
 - `Zeitenplus::Engine` under `plus/engine/`, booted by
-  `config/initializers/zeitenplus.rb` (the fork's only file outside `plus/`).
-  `ZEITENPLUS=0` boots upstream behaviour without it.
+  `config/initializers/zeitenplus.rb`. `ZEITENPLUS=0` boots upstream behaviour
+  without it.
 - `GET /api/plus/v1/me`: the core identity answer plus `plus_version` and
-  `admin_writes` (false until S8).
+  `admin_writes`.
 - `POST /api/plus/mcp` (MCP+): every core MCP tool in its pinned order, then
   the plus tools from `Zeitenplus::Tools::Registry::MCP`. Read-only tokens see
-  no mutating plus tool; tokens without the plus admin permission see no admin
-  tool.
+  no mutating plus tool; tokens without the `admin_writes` permission see no
+  admin tool.

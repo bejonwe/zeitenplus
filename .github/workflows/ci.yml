@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -56,6 +57,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify version, changelog, and upstream pin
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            ./script/release check --tag "${GITHUB_REF_NAME}"
+          else
+            ./script/release check
+          fi
 
       - name: Prepare upstream checkout and links
         run: ./script/upstream
@@ -151,8 +160,9 @@ jobs:
             echo "upstream_changed=true" >> "${GITHUB_OUTPUT}"
             exit 0
           fi
-          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}"
-          if git diff --quiet "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" -- UPSTREAM_VERSION; then
+          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+          git fetch --no-tags --depth=1 origin "refs/pull/${{ github.event.pull_request.number }}/head:pr-head"
+          if git diff --quiet "${{ github.event.pull_request.base.sha }}" pr-head -- UPSTREAM_VERSION; then
             echo "upstream_changed=false" >> "${GITHUB_OUTPUT}"
           else
             echo "upstream_changed=true" >> "${GITHUB_OUTPUT}"
@@ -200,6 +210,14 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify version, changelog, and upstream pin
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            ./script/release check --tag "${GITHUB_REF_NAME}"
+          else
+            ./script/release check
+          fi
 
       - name: Prepare upstream checkout and links
         run: ./script/upstream
@@ -297,14 +315,15 @@ jobs:
 
   publish:
     needs: [engine, guards-full, docker-check]
-    # Pushes a PRIVATE image on every green main. New GHCR packages start private;
-    # script/ghcr_private_check refuses to push to, and fails after pushing to, a
-    # package that has become public (upstream TRADEMARKS.md: a public build of
-    # a modified upstream image must not carry upstream's name and logo).
+    # Pushes a PRIVATE image on every green main or v* release tag. New GHCR packages
+    # start private; script/ghcr_private_check refuses to push to, and fails after
+    # pushing to, a package that has become public (upstream TRADEMARKS.md: a public
+    # build of a modified upstream image must not carry upstream's name and logo).
     if: >-
       always() &&
+      github.repository == 'bejonwe/zeitenplus' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
-      github.ref == 'refs/heads/main' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) &&
       needs.engine.result == 'success' &&
       needs.docker-check.result == 'success' &&
       (needs.guards-full.result == 'success' || needs.guards-full.result == 'skipped')
@@ -320,11 +339,30 @@ jobs:
       - name: Compute image metadata
         run: |
           UPSTREAM_TAG="$(tr -d '[:space:]' < UPSTREAM_VERSION)"
+          ZEITENPLUS_VERSION="$(./script/release current | sed -nE 's/^version=(.*)$/\1/p')"
           SHORT_SHA="$(git rev-parse --short=7 HEAD)"
           IMAGE_NAME="ghcr.io/$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
-          echo "UPSTREAM_TAG=${UPSTREAM_TAG}" >> "${GITHUB_ENV}"
-          echo "SHORT_SHA=${SHORT_SHA}" >> "${GITHUB_ENV}"
-          echo "IMAGE_NAME=${IMAGE_NAME}" >> "${GITHUB_ENV}"
+          {
+            echo "UPSTREAM_TAG=${UPSTREAM_TAG}"
+            echo "ZEITENPLUS_VERSION=${ZEITENPLUS_VERSION}"
+            echo "SHORT_SHA=${SHORT_SHA}"
+            echo "IMAGE_NAME=${IMAGE_NAME}"
+            if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+              echo "IMAGE_VERSION=${ZEITENPLUS_VERSION}+lalabase.${UPSTREAM_TAG}"
+              echo "TAGS<<EOF"
+              echo "${IMAGE_NAME}:${ZEITENPLUS_VERSION}-${UPSTREAM_TAG}"
+              echo "${IMAGE_NAME}:${ZEITENPLUS_VERSION}"
+              echo "${IMAGE_NAME}:${UPSTREAM_TAG}-${SHORT_SHA}"
+              echo "EOF"
+            else
+              echo "IMAGE_VERSION=${ZEITENPLUS_VERSION}+lalabase.${UPSTREAM_TAG}.${SHORT_SHA}"
+              echo "TAGS<<EOF"
+              echo "${IMAGE_NAME}:${UPSTREAM_TAG}-${SHORT_SHA}"
+              echo "${IMAGE_NAME}:${UPSTREAM_TAG}"
+              echo "${IMAGE_NAME}:latest"
+              echo "EOF"
+            fi
+          } >> "${GITHUB_ENV}"
 
       - name: Refuse to push to a public package
         run: ./script/ghcr_private_check "${IMAGE_NAME}" latest
@@ -345,16 +383,13 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: UPSTREAM_TAG=${{ env.UPSTREAM_TAG }}
-          tags: |
-            ${{ env.IMAGE_NAME }}:${{ env.UPSTREAM_TAG }}-${{ env.SHORT_SHA }}
-            ${{ env.IMAGE_NAME }}:${{ env.UPSTREAM_TAG }}
-            ${{ env.IMAGE_NAME }}:latest
+          tags: ${{ env.TAGS }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.title=Zeiten+
             org.opencontainers.image.description=Unofficial Zeiten+ extension; not affiliated with or endorsed by upstream
             org.opencontainers.image.licenses=AGPL-3.0-only
-            org.opencontainers.image.version=${{ env.UPSTREAM_TAG }}-${{ env.SHORT_SHA }}
+            org.opencontainers.image.version=${{ env.IMAGE_VERSION }}
             org.opencontainers.image.revision=${{ github.sha }}
 
       - name: Verify the package is still private

@@ -1,0 +1,358 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require 'date'
+require 'rubygems/version'
+
+# Release and two-axis version manager for Zeiten+ (SemVer engine + CalVer upstream).
+# Designed to run under both host macOS Ruby (2.6+) and container/CI Ruby (4.0+).
+class ReleaseTool
+  SEMVER_RE = /\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\z/.freeze
+  CALVER_RE = /\A\d{4}\.([1-9]|1[0-2])\.\d+\z/.freeze
+  VERSION_LINE_RE = /VERSION\s*=\s*'([^']+)'/.freeze
+  DOCKERFILE_TAG_RE = /^ARG UPSTREAM_TAG=(.+)$/.freeze
+  UNRELEASED_RE = /^## \[Unreleased\]\s*$/.freeze
+  RELEASE_HEADING_RE = /^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2}) \(Lalabase (\d{4}\.(?:[1-9]|1[0-2])\.\d+)\)\s*$/.freeze
+  ANY_H2_RE = /^## \[/.freeze
+
+  class Error < StandardError; end
+
+  def initialize(root: ENV.fetch('ZEITENPLUS_ROOT', File.expand_path('..', __dir__)), stdout: $stdout, stderr: $stderr)
+    @root = File.expand_path(root)
+    @stdout = stdout
+    @stderr = stderr
+  end
+
+  def run(argv)
+    cmd = argv.first
+    rest = argv.drop(1)
+
+    case cmd
+    when 'current' then cmd_current(rest)
+    when 'check' then cmd_check(rest)
+    when 'notes' then cmd_notes(rest)
+    when 'prepare' then cmd_prepare(rest)
+    when '-h', '--help', 'help', nil then print_usage
+    else
+      raise Error, "Unknown command #{cmd.inspect}. Expected one of: current, check, notes, prepare."
+    end
+    0
+  rescue Error => e
+    @stderr.puts("Error: #{e.message}")
+    1
+  end
+
+  private
+
+  def print_usage
+    @stdout.puts(<<~USAGE)
+      Usage:
+        script/release current
+        script/release check [--tag vX.Y.Z]
+        script/release notes <version-or-tag>
+        script/release prepare <patch|minor|major|X.Y.Z> [--upstream-only] [--date YYYY-MM-DD]
+    USAGE
+  end
+
+  def cmd_current(args)
+    raise Error, 'current takes no arguments' unless args.empty?
+
+    version = read_zeitenplus_version
+    upstream = read_upstream_version
+    @stdout.puts("version=#{version}")
+    @stdout.puts("tag=v#{version}")
+    @stdout.puts("upstream=#{upstream}")
+  end
+
+  def cmd_check(args, quiet: false)
+    tag = parse_check_args(args)
+    version = read_zeitenplus_version
+    upstream = read_upstream_version
+    verify_dockerfile_tag!(upstream)
+
+    sections = parse_changelog_sections
+    section = sections.find { |entry| entry[:version] == version }
+    raise Error, "CHANGELOG.md is missing a release heading for [#{version}]" if section.nil?
+    raise Error, "CHANGELOG.md section [#{version}] has an empty body" if section[:body].empty?
+
+    if tag
+      expected_tag = "v#{version}"
+      raise Error, "Git tag #{tag.inspect} does not match Zeitenplus::VERSION (#{expected_tag.inspect})" unless tag == expected_tag
+
+      unless section[:upstream] == upstream
+        raise Error,
+              "CHANGELOG.md section [#{version}] specifies Lalabase #{section[:upstream]}, " \
+              "which does not match UPSTREAM_VERSION (#{upstream})"
+      end
+    end
+
+    @stdout.puts("Version check passed: Zeiten+ v#{version} (Lalabase #{upstream}).") unless quiet
+  end
+
+  def cmd_notes(args)
+    raise Error, 'Usage: script/release notes <version-or-tag>' unless args.size == 1
+
+    raw = args.first.sub(/\Av/, '')
+    raise Error, "Invalid version #{args.first.inspect} (expected SemVer X.Y.Z or vX.Y.Z)" unless SEMVER_RE.match?(raw)
+
+    section = parse_changelog_sections.find { |entry| entry[:version] == raw }
+    raise Error, "CHANGELOG.md has no release section for [#{raw}]" if section.nil?
+    raise Error, "CHANGELOG.md section [#{raw}] has an empty body" if section[:body].empty?
+
+    @stdout.puts(section[:body])
+    @stdout.puts
+    @stdout.puts('---')
+    @stdout.puts("**Upstream compatibility:** Lalabase `#{section[:upstream]}` (`UPSTREAM_VERSION`)")
+  end
+
+  def cmd_prepare(args)
+    spec, upstream_only, release_date = parse_prepare_args(args)
+    current_version = read_zeitenplus_version
+    upstream = read_upstream_version
+    verify_dockerfile_tag!(upstream)
+
+    next_version = compute_next_version(current_version, spec)
+    changelog_text = read_file_checked(changelog_path)
+    lines = changelog_text.split("\n", -1)
+    unreleased_idx = find_unreleased_index!(lines)
+    next_h2_idx = find_next_h2_index(lines, unreleased_idx + 1)
+
+    existing = parse_sections_from_lines(lines).find { |entry| entry[:version] == next_version }
+    raise Error, "CHANGELOG.md already contains a section for [#{next_version}]" unless existing.nil?
+
+    unreleased_lines = extract_unreleased_lines(lines, unreleased_idx, next_h2_idx)
+    notes_text = resolve_prepare_notes(unreleased_lines, upstream, upstream_only)
+
+    write_version_file(next_version)
+    write_updated_changelog(lines, unreleased_idx, next_h2_idx, next_version, release_date, upstream, notes_text)
+
+    cmd_check(['--tag', "v#{next_version}"], quiet: true)
+
+    @stdout.puts(<<~MSG)
+      Prepared release v#{next_version} (Lalabase #{upstream}).
+      Next steps:
+        ./script/gate
+        git add engine/lib/zeitenplus/version.rb CHANGELOG.md
+        git commit -m "chore(release): v#{next_version}"
+        git tag -a v#{next_version} -m "Zeiten+ v#{next_version} (Lalabase #{upstream})"
+        git push origin main v#{next_version}
+    MSG
+  end
+
+  def parse_check_args(args)
+    tag = nil
+    i = 0
+    while i < args.length
+      arg = args[i]
+      if arg == '--tag'
+        i += 1
+        tag = args[i]
+        raise Error, '--tag requires a value (e.g. --tag v0.17.0)' if tag.nil? || tag.empty?
+      elsif arg.start_with?('--tag=')
+        tag = arg.split('=', 2).last
+        raise Error, '--tag requires a value (e.g. --tag=v0.17.0)' if tag.empty?
+      else
+        raise Error, "Unknown option for check: #{arg.inspect}"
+      end
+      i += 1
+    end
+    tag
+  end
+
+  def parse_prepare_args(args)
+    spec = nil
+    upstream_only = false
+    release_date = Date.today.iso8601
+    i = 0
+
+    while i < args.length
+      arg = args[i]
+      if arg == '--upstream-only'
+        upstream_only = true
+      elsif arg == '--date'
+        i += 1
+        release_date = parse_iso_date!(args[i])
+      elsif arg.start_with?('--date=')
+        release_date = parse_iso_date!(arg.split('=', 2).last)
+      elsif arg.start_with?('-')
+        raise Error, "Unknown option for prepare: #{arg.inspect}"
+      elsif spec.nil?
+        spec = arg
+      else
+        raise Error, "Unexpected argument for prepare: #{arg.inspect}"
+      end
+      i += 1
+    end
+
+    raise Error, 'Usage: script/release prepare <patch|minor|major|X.Y.Z> [--upstream-only] [--date YYYY-MM-DD]' if spec.nil?
+
+    [spec, upstream_only, release_date]
+  end
+
+  def parse_iso_date!(raw)
+    raise Error, '--date requires a YYYY-MM-DD value' if raw.nil? || !/\A\d{4}-\d{2}-\d{2}\z/.match?(raw)
+
+    Date.iso8601(raw).iso8601
+  rescue ArgumentError
+    raise Error, "Invalid --date #{raw.inspect}; expected valid YYYY-MM-DD"
+  end
+
+  def compute_next_version(current_version, spec)
+    match = SEMVER_RE.match(current_version)
+    major = match[1].to_i
+    minor = match[2].to_i
+    patch = match[3].to_i
+
+    case spec
+    when 'patch' then "#{major}.#{minor}.#{patch + 1}"
+    when 'minor' then "#{major}.#{minor + 1}.0"
+    when 'major' then "#{major + 1}.0.0"
+    else
+      raise Error, "Invalid release version #{spec.inspect}; expected patch, minor, major, or SemVer X.Y.Z" unless SEMVER_RE.match?(spec)
+
+      unless Gem::Version.new(spec) > Gem::Version.new(current_version)
+        raise Error, "Target version #{spec} must be greater than current version #{current_version}"
+      end
+
+      spec
+    end
+  end
+
+  def extract_unreleased_lines(lines, unreleased_idx, next_h2_idx)
+    end_idx = next_h2_idx ? next_h2_idx - 1 : lines.length - 1
+    slice = unreleased_idx + 1 <= end_idx ? lines[(unreleased_idx + 1)..end_idx] : []
+    trim_blank_edges(slice)
+  end
+
+  def trim_blank_edges(lines)
+    start_idx = lines.index { |line| !line.strip.empty? }
+    return [] if start_idx.nil?
+
+    end_idx = lines.rindex { |line| !line.strip.empty? }
+    lines[start_idx..end_idx]
+  end
+
+  def resolve_prepare_notes(unreleased_lines, upstream, upstream_only)
+    return unreleased_lines.join("\n").strip unless unreleased_lines.empty?
+    return "### Changed\n\n- Updated pinned upstream Lalabase release to `#{upstream}`." if upstream_only
+
+    raise Error, '## [Unreleased] in CHANGELOG.md is empty; add release notes or pass --upstream-only'
+  end
+
+  def write_version_file(next_version)
+    path = version_file_path
+    content = read_file_checked(path)
+    updated = content.sub(VERSION_LINE_RE, "VERSION = '#{next_version}'")
+    raise Error, "Could not update VERSION in #{path}" if updated == content
+
+    File.write(path, updated)
+  end
+
+  def write_updated_changelog(lines, unreleased_idx, next_h2_idx, next_version, release_date, upstream, notes_text)
+    prefix = lines[0..unreleased_idx].join("\n")
+    release_block = "## [#{next_version}] - #{release_date} (Lalabase #{upstream})\n\n#{notes_text}"
+    rest = if next_h2_idx
+             tail = lines[next_h2_idx..-1].join("\n").rstrip
+             "\n\n#{tail}\n"
+           else
+             "\n"
+           end
+
+    File.write(changelog_path, "#{prefix}\n\n#{release_block}#{rest}")
+  end
+
+  def read_zeitenplus_version
+    content = read_file_checked(version_file_path)
+    match = VERSION_LINE_RE.match(content)
+    raise Error, "Could not find VERSION = '...' in #{version_file_path}" if match.nil?
+
+    version = match[1]
+    raise Error, "Zeitenplus::VERSION #{version.inspect} is not strict SemVer (X.Y.Z)" unless SEMVER_RE.match?(version)
+
+    version
+  end
+
+  def read_upstream_version
+    raw = read_file_checked(upstream_version_path).strip
+    raise Error, "UPSTREAM_VERSION #{raw.inspect} is not valid Lalabase CalVer (YYYY.M.P)" unless CALVER_RE.match?(raw)
+
+    raw
+  end
+
+  def verify_dockerfile_tag!(upstream)
+    content = read_file_checked(dockerfile_path)
+    match = DOCKERFILE_TAG_RE.match(content)
+    raise Error, "Could not find ARG UPSTREAM_TAG=... in #{dockerfile_path}" if match.nil?
+
+    docker_tag = match[1].strip
+    return if docker_tag == upstream
+
+    raise Error, "Dockerfile ARG UPSTREAM_TAG=#{docker_tag} does not match UPSTREAM_VERSION=#{upstream}"
+  end
+
+  def parse_changelog_sections
+    lines = read_file_checked(changelog_path).split("\n", -1)
+    find_unreleased_index!(lines)
+    parse_sections_from_lines(lines)
+  end
+
+  def parse_sections_from_lines(lines)
+    headings = []
+    lines.each_with_index do |line, idx|
+      next unless ANY_H2_RE.match?(line)
+      next if UNRELEASED_RE.match?(line)
+
+      match = RELEASE_HEADING_RE.match(line)
+      raise Error, "Malformed release heading in CHANGELOG.md at line #{idx + 1}: #{line.inspect}" if match.nil?
+
+      headings << {
+        idx: idx,
+        version: match[1],
+        date: match[2],
+        upstream: match[3]
+      }
+    end
+
+    headings.each_with_index.map do |heading, pos|
+      body_start = heading[:idx] + 1
+      body_end = pos + 1 < headings.length ? headings[pos + 1][:idx] - 1 : lines.length - 1
+      body_lines = body_start <= body_end ? lines[body_start..body_end] : []
+      heading.merge(body: trim_blank_edges(body_lines).join("\n").strip)
+    end
+  end
+
+  def find_unreleased_index!(lines)
+    idx = lines.index { |line| UNRELEASED_RE.match?(line) }
+    raise Error, 'CHANGELOG.md is missing an `## [Unreleased]` heading' if idx.nil?
+
+    idx
+  end
+
+  def find_next_h2_index(lines, start_idx)
+    (start_idx...lines.length).find { |idx| ANY_H2_RE.match?(lines[idx]) }
+  end
+
+  def read_file_checked(path)
+    raise Error, "Missing required file: #{path}" unless File.file?(path)
+
+    File.read(path)
+  end
+
+  def version_file_path
+    File.join(@root, 'engine/lib/zeitenplus/version.rb')
+  end
+
+  def upstream_version_path
+    File.join(@root, 'UPSTREAM_VERSION')
+  end
+
+  def dockerfile_path
+    File.join(@root, 'Dockerfile')
+  end
+
+  def changelog_path
+    File.join(@root, 'CHANGELOG.md')
+  end
+end
+
+exit(ReleaseTool.new.run(ARGV)) if $PROGRAM_NAME == __FILE__

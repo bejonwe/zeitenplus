@@ -4,9 +4,9 @@
 
 ## Normal upgrade workflow
 
-1. **Bump one line:** [`.github/workflows/upstream-upgrade.yml`](../.github/workflows/upstream-upgrade.yml)
-   checks daily for the newest upstream `20*` release tag and opens a pull request updating only
-   `UPSTREAM_VERSION` (or update `UPSTREAM_VERSION` manually and open a PR).
+1. **Bump the pin:** [`.github/workflows/upstream-upgrade.yml`](../.github/workflows/upstream-upgrade.yml)
+   checks daily for the newest upstream `20*` release tag and opens a pull request updating
+   `UPSTREAM_VERSION` and `Dockerfile` `ARG UPSTREAM_TAG` (or update both manually and open a PR).
 2. **CI decides:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs:
    * `./script/upstream` to clone the target tag and link `engine/` and `overlay/`
    * `bin/rails db:schema:load zeitenplus:db:migrate` (plus `tailwindcss:build` when uncached)
@@ -18,10 +18,12 @@
 3. **Overlap check:** Read the upstream release notes (`CHANGELOG.md` in that tag). If upstream added
    a feature the engine duplicates, switch the engine to delegate to upstream or retire the duplicate
    path and migrate cleanly.
-4. **Merge to `main`:** The upgrade PR also bumps `ARG UPSTREAM_TAG` in `Dockerfile`;
-   `./script/docker_check` fails if the two drift apart. Deployments pull the new commit and rebuild
-   (`docker compose -f compose.yml -f compose.override.yml build --pull && … up -d`), together with
-   upstream's `compose.yml` from the same tag.
+4. **Merge to `main` and cut a release:** The upgrade PR bumps both `UPSTREAM_VERSION` and `ARG UPSTREAM_TAG` in `Dockerfile`;
+   `./script/docker_check` and `./script/release check` fail if the two drift apart. After merging
+   an upstream-only bump, cut a patch release with `./script/release prepare patch --upstream-only`
+   and tag it per [`docs/VERSIONING.md`](VERSIONING.md). Deployments check out the new release tag
+   and rebuild (`docker compose -f compose.yml -f compose.override.yml build --pull && … up -d`),
+   together with upstream's `compose.yml` from the same tag.
 5. **Private image:** Every green push to `main` (or a manual run) pushes multi-arch
    (`linux/amd64`, `linux/arm64`) images to `ghcr.io/bejonwe/zeitenplus:<tag>-<short_sha>`,
    `:<tag>`, and `:latest`. The package must stay private: a public build of a modified upstream image must

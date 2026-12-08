@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
 module Zeitenplus
-  VERSION = '0.16.0'
+  # Single source of truth for Zeiten+'s SemVer release version (see docs/VERSIONING.md).
+  VERSION = '0.17.0'
 end

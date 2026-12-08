@@ -27,8 +27,10 @@ engine/
   db/migrate/                                 plus_* tables, isolated MigrationContext
   lib/zeitenplus/hooks.rb                  every tier A hook, with a contract spec
   spec/…                                      request, tool, unit, migration and contract specs
-  CHANGELOG.md                                engine release notes
 ```
+(Release notes live at the repository root in [`CHANGELOG.md`](../CHANGELOG.md). Feature and fix
+PRs add entries under `## [Unreleased]` without bumping `engine/lib/zeitenplus/version.rb`; see
+[`docs/VERSIONING.md`](../docs/VERSIONING.md).)
 
 ## One rule, two surfaces
 

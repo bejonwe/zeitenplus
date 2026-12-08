@@ -41,6 +41,8 @@ sha256_stream() {
 
 START_EPOCH="$(date +%s)"
 
+"${ROOT}/script/release" check
+
 "${ROOT}/script/test" --prepare-only
 
 WT_HASH="$(printf '%s' "${ROOT}" | sha256_stream | cut -c1-8)"

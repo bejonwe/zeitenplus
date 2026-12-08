@@ -24,6 +24,9 @@ committed here; `./script/upstream` checks out the tag in `UPSTREAM_VERSION` int
 6. **Pin contract specs.** Every Tier A/B hook into core models, controllers, DOM selectors, or MCP
    lists must have a contract spec in `engine/spec/contracts/` that fails if upstream changes the
    surface.
+7. **Keep version untouched on feature PRs.** Add user-facing changes under `## [Unreleased]` in
+   root `CHANGELOG.md` and leave `engine/lib/zeitenplus/version.rb` untouched until cutting a
+   release (`./script/release prepare`; see `docs/VERSIONING.md`).
 
 ## Verification before committing
 

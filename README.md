@@ -218,9 +218,9 @@ maintainer's own deployments; it is not available to others.)
 
 1. Get upstream's `compose.yml` and `.env.docker.example` from the Lalabase release tag listed in
    [`UPSTREAM_VERSION`](UPSTREAM_VERSION), and configure `.env` per upstream's instructions.
-2. Clone this repository next to `compose.yml` and copy the override:
+2. Clone this repository at the latest release tag (see [Releases](https://github.com/bejonwe/zeitenplus/releases)) next to `compose.yml` and copy the override:
    ```sh
-   git clone https://github.com/bejonwe/zeitenplus.git
+   git clone --branch v0.17.0 https://github.com/bejonwe/zeitenplus.git
    cp zeitenplus/compose.override.example.yml compose.override.yml
    ```
 3. Optionally add to `.env`:
@@ -234,13 +234,26 @@ maintainer's own deployments; it is not available to others.)
    The entrypoint runs `db:prepare`, which invokes `zeitenplus:db:migrate` automatically. You can
    also run `docker compose exec web ./bin/rails zeitenplus:db:migrate` explicitly at any time.
 
-To update, `git -C zeitenplus pull`, switch upstream's `compose.yml` to the new
-`UPSTREAM_VERSION` tag, read upstream's upgrade notes, then repeat step 4.
+To update, check out the new release tag:
+```sh
+git -C zeitenplus fetch --tags
+git -C zeitenplus checkout v<new-version>
+```
+Switch upstream's `compose.yml` to the new `UPSTREAM_VERSION` tag, read upstream's upgrade notes and
+[`CHANGELOG.md`](CHANGELOG.md), then repeat step 4.
 
 Without Compose: `docker build -t zeitenplus:local .` builds the same image.
 
 To bisect an issue against untouched upstream behaviour without rebuilding, set
 `ZEITENPLUS=0` in `.env` and restart.
+
+## Versioning
+
+Zeiten+ follows two-axis versioning: SemVer (`vX.Y.Z` in
+[`engine/lib/zeitenplus/version.rb`](engine/lib/zeitenplus/version.rb)) for Zeiten+ itself, paired
+with the pinned upstream Lalabase CalVer release in [`UPSTREAM_VERSION`](UPSTREAM_VERSION). See
+[`CHANGELOG.md`](CHANGELOG.md) for release notes and [`docs/VERSIONING.md`](docs/VERSIONING.md) for
+bump and release rules.
 
 ## Rake tasks
 

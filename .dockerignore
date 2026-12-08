@@ -7,6 +7,7 @@ script
 engine/spec
 engine/*.md
 README.md
+CHANGELOG.md
 AGENTS.md
 LICENSE
 compose*.yml

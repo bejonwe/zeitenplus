@@ -31,10 +31,12 @@ jobs:
 
       - name: Resolve target upstream tag
         id: tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
         run: |
           CURRENT="$(tr -d '[:space:]' < UPSTREAM_VERSION)"
-          if [ -n "${{ inputs.tag }}" ]; then
-            TARGET="${{ inputs.tag }}"
+          if [ -n "${INPUT_TAG}" ]; then
+            TARGET="${INPUT_TAG}"
           else
             TARGET="$(
               git ls-remote --tags --refs https://github.com/lalabase/lalabase.git '20*' \
@@ -78,7 +80,7 @@ jobs:
               --base main \
               --head "${BRANCH}" \
               --title "chore(upstream): upgrade to ${TARGET}" \
-              --body "Automated upstream release bump from \`${CURRENT}\` to \`${TARGET}\`. CI checks the engine suite, upstream guards, and derived Docker image boot."
+              --body "Automated upstream release bump from \`${CURRENT}\` to \`${TARGET}\`. CI checks the engine suite, upstream guards, and derived Docker image boot. After merging, cut a patch release with \`./script/release prepare patch --upstream-only\`."
           else
             echo "Pull request for ${BRANCH} already exists; branch updated."
           fi
