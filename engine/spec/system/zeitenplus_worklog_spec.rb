@@ -225,4 +225,101 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
     expect(page).to have_css('#sidebar a[href$="/time-tracking"]', text: 'Zeiten')
     expect(page).to have_css('#timeSessions')
   end
+
+  it 'keeps calendar blocks and the unscheduled axis label unclipped across durations and overlaps' do
+    user.update!(language_preference: 'en')
+    billed_group = ActsAsTenant.with_tenant(organisation) do
+      create(:time_session_group, :billed, organisation: organisation, creator: user)
+    end
+
+    short_block = book(
+      date: today, duration: 45, start_time: '08:00', end_time: '08:45',
+      ticket: ticket, description: 'Short morning sync', tags: %w[ops]
+    )
+    overlap_long = book(
+      date: today, duration: 120, start_time: '09:00', end_time: '11:00',
+      ticket: ticket, description: 'Deep work block with long details and two tags', tags: %w[backend urgent]
+    )
+    overlap_short = book(
+      date: today, duration: 60, start_time: '10:00', end_time: '11:00',
+      ticket: ticket, description: 'Design review', tags: %w[design]
+    )
+    ninety_billed = ActsAsTenant.with_tenant(organisation) do
+      occurred = Time.find_zone!('Europe/Berlin').local(today.year, today.month, today.day, 12, 0, 0)
+      session = TimeSession.create!(
+        organisation: organisation,
+        project: project,
+        creator: user,
+        occurred_on: occurred,
+        duration: 90,
+        description: 'Billed 90m implementation block',
+        ticket: ticket,
+        billed: true,
+        billed_at: Time.current,
+        time_session_group: billed_group
+      )
+      Zeitenplus::TimeSessionSpan.create!(time_session_id: session.id, start_time: '11:15', end_time: '12:45')
+      tag = Tag.find_or_create_by!(organisation: organisation, name: 'frontend')
+      Tagging.create!(tag: tag, taggable: session, user: user)
+      session
+    end
+    unscheduled = book(
+      date: today, duration: 30, description: 'Unscheduled call'
+    )
+
+    page.driver.browser.manage.window.resize_to(1440, 1080)
+    visit zeitenplus_organisation_worklog_path(organisation)
+    wait_for_stimulus('.zp-wl-workspace', 'plus--worklog')
+    expect(page).to have_css(".zp-wl-unscheduled-chip[data-time-session-id='#{unscheduled.id}']", wait: 10)
+    expect(page).to have_css(".zp-wl-block[data-time-session-id='#{ninety_billed.id}']", wait: 10)
+
+    geometry = page.evaluate_script(<<~JS)
+      (() => {
+        const axis = document.querySelector('.zp-wl-unscheduled-axis');
+        const axisOverflow = axis ? axis.scrollWidth > axis.clientWidth + 1 : true;
+
+        const blocks = Array.from(document.querySelectorAll('.zp-wl-block')).map((block) => {
+          const blockRect = block.getBoundingClientRect();
+          const head = block.querySelector('.zp-wl-block-head');
+          const headOverflow = head ? head.scrollWidth > head.clientWidth + 1 : false;
+
+          const rowChecks = Array.from(block.children)
+            .filter((child) => {
+              if (child.tagName === 'TEMPLATE') return false;
+              return getComputedStyle(child).display !== 'none';
+            })
+            .map((child) => {
+              const r = child.getBoundingClientRect();
+              return {
+                cls: child.className,
+                height: r.height,
+                bottomOverflow: r.bottom - blockRect.bottom
+              };
+            });
+
+          return {
+            id: block.dataset.timeSessionId,
+            blockHeight: blockRect.height,
+            headOverflow,
+            rowChecks
+          };
+        });
+
+        return { axisOverflow, blocks };
+      })()
+    JS
+
+    expect(geometry['axisOverflow']).to be(false)
+    expect(geometry['blocks'].map { |b| b['id'] }).to include(
+      short_block.id, overlap_long.id, overlap_short.id, ninety_billed.id
+    )
+
+    geometry['blocks'].each do |block|
+      expect(block['headOverflow']).to be(false), "Header overflowed in block #{block.inspect}"
+      block['rowChecks'].each do |row|
+        expect(row['bottomOverflow']).to be <= 0.5, "Row #{row['cls']} clipped at bottom in #{block.inspect}"
+        expect(row['height']).to be >= 12, "Row #{row['cls']} was vertically squished in #{block.inspect}"
+      end
+    end
+  end
 end
