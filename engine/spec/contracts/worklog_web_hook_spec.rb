@@ -28,6 +28,7 @@ RSpec.describe 'Zeiten+ worklog upstream contracts' do
     it 'uses TimeSessionsHelper#time_session_subject_presentation and SUBJECT_ICONS' do
       expect(TimeSessionsHelper.instance_methods).to include(:time_session_subject_presentation)
       expect(TimeSessionsHelper::SUBJECT_ICONS).to eq(ticket: 'bi-list-task', meeting: 'bi-chat-quote')
+      expect(TimeSessionsHelper::SubjectPresentation.members).to include(:icon, :reference, :title, :label, :path)
     end
 
     it 'uses AccessCheck::ProjectAccessService.accessible_project_ids with action/area keywords' do

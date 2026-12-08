@@ -8,6 +8,10 @@ two-axis versioning (`SemVer` for Zeiten+ paired with the pinned Lalabase CalVer
 
 ## [Unreleased]
 
+### Fixed
+
+- Compact (`<= 30m`) one-line worklog calendar blocks now display the clickable ticket/meeting link (or project name fallback) behind a divider to the right of the time span instead of hiding them via vertical height container queries.
+
 ## [0.17.0] - 2026-12-08 (Lalabase 2026.12.1)
 
 ### Added
