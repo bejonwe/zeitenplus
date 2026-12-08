@@ -83,5 +83,12 @@ Zeitenplus::Engine.routes.draw do
   scope module: 'zeitenplus' do
     get 'time_sessions/spans', to: 'time_sessions/spans#index', format: false
     get 'time_sessions/:id/span', to: 'time_sessions/spans#show', format: false
+    resources :active_time_sessions,
+              path: 'time_sessions/active',
+              controller: 'time_sessions/active',
+              only: %i[index create update destroy],
+              format: false do
+      post :finish, on: :member
+    end
   end
 end

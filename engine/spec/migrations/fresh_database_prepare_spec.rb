@@ -24,6 +24,7 @@ RSpec.describe 'fresh database migration isolation' do
       plus_external_refs
       plus_email_routing_rules
       plus_time_session_spans
+      plus_active_time_sessions
     ]
   end
 
@@ -33,6 +34,7 @@ RSpec.describe 'fresh database migration isolation' do
       20261203120100
       20261203120200
       20261203130000
+      20261208120000
     ]
   end
 

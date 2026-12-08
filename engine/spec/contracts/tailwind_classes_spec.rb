@@ -10,12 +10,17 @@ require_relative '../engine_helper'
 #   4. an upstream utility class already present in `app/assets/builds/tailwind.css`.
 RSpec.describe 'Engine view and JS CSS class contract' do
   let(:worklog_css) { File.read(Zeitenplus::Engine.root.join('app/assets/stylesheets/zeitenplus/worklog.css')) }
+  let(:time_entry_css) { File.read(Zeitenplus::Engine.root.join('app/javascript/zeitenplus/time_entry_styles.js')) }
   let(:sidebar_css) { File.read(Rails.root.join('app/assets/stylesheets/components/sidebar_nav.css')) }
   let(:bootstrap_css) { File.read(Rails.root.join('node_modules/bootstrap-icons/font/bootstrap-icons.min.css')) }
   let(:tailwind_css) { File.read(Rails.root.join('app/assets/builds/tailwind.css')) }
 
   let(:defined_worklog_classes) do
     worklog_css.scan(/\.(zp-wl-[a-zA-Z0-9_-]+)/).flatten.to_set
+  end
+
+  let(:defined_time_entry_classes) do
+    time_entry_css.scan(/\.(zp-te-[a-zA-Z0-9_-]+)/).flatten.to_set
   end
 
   let(:defined_sidebar_classes) do
@@ -43,13 +48,13 @@ RSpec.describe 'Engine view and JS CSS class contract' do
 
     # String literals inside ERB expressions that also contain class/tag helpers
     cleaned.scan(/<%[=-]?(.*?)%>/m).each do |expr|
-      next unless expr[0].match?(/\b(?:class|classes|zp-wl-|bi-)\b/)
+      next unless expr[0].match?(/\b(?:class|classes|zp-wl-|zp-te-|bi-)\b/)
 
       expr[0].scan(%r{['"]([a-zA-Z0-9_:/\[\].-]+(?:\s+[a-zA-Z0-9_:/\[\].-]+)*)['"]}).each do |lit|
         lit[0].split(/\s+/).each do |word|
           next if word.end_with?('--')
 
-          tokens << word if word.start_with?('zp-wl-', 'bi-', 'sidebar-row', 'sr-only') || word == 'bi'
+          tokens << word if word.start_with?('zp-wl-', 'zp-te-', 'bi-', 'sidebar-row', 'sr-only') || word == 'bi'
         end
       end
     end
@@ -67,7 +72,7 @@ RSpec.describe 'Engine view and JS CSS class contract' do
     end
 
     # Known string literals appended via template interpolation for active class
-    cleaned.scan(/["'`](sidebar-row--active|zp-wl-[a-z0-9_-]+)["'`]/).each do |m|
+    cleaned.scan(/["'`](sidebar-row--active|zp-wl-[a-z0-9_-]+|zp-te-[a-z0-9_-]+)["'`]/).each do |m|
       tokens << m[0]
     end
 
@@ -81,6 +86,9 @@ RSpec.describe 'Engine view and JS CSS class contract' do
       if token.start_with?('zp-wl-')
         expect(defined_worklog_classes).to include(token),
                                            "Undefined .zp-wl-* class #{token.inspect} in #{file_label}"
+      elsif token.start_with?('zp-te-')
+        expect(defined_time_entry_classes).to include(token),
+                                              "Undefined .zp-te-* class #{token.inspect} in #{file_label}"
       elsif token.start_with?('sidebar-row')
         expect(defined_sidebar_classes).to include(token),
                                            "Undefined sidebar-row class #{token.inspect} in #{file_label}"
