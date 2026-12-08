@@ -9,3 +9,5 @@
 # a time list, and the core already preloads its own controllers.
 pin_all_from Zeitenplus::Engine.root.join('app/javascript/controllers/plus').to_s,
              under: 'controllers/plus', preload: false
+pin_all_from Zeitenplus::Engine.root.join('app/javascript/zeitenplus').to_s,
+             under: 'zeitenplus', preload: false

@@ -91,4 +91,15 @@ RSpec.describe Zeitenplus::TimeSessions::SpanWrite do
     expect(write(session, start_time: '23:30', end_time: '23:59')).to be_nil
     expect(Zeitenplus::TimeSessionSpan.find_by(time_session_id: session.id)).to be_nil
   end
+
+  it 'destroys an existing span when clear: true and both times are blank, leaving it alone when clear: false' do
+    session = create_session(duration: 90)
+    write(session, start_time: '09:00', end_time: '10:30')
+
+    expect(described_class.call(time_session: session, start_time: '', end_time: '', clear: false)).to be_nil
+    expect(Zeitenplus::TimeSessionSpan.find_by(time_session_id: session.id)).to be_present
+
+    expect(described_class.call(time_session: session, start_time: '', end_time: '', clear: true)).to be_nil
+    expect(Zeitenplus::TimeSessionSpan.find_by(time_session_id: session.id)).to be_nil
+  end
 end
