@@ -13,6 +13,10 @@ module Zeitenplus
         'rename_tag'
       end
 
+      def self.foreign_text
+        nil
+      end
+
       def self.description
         'Renames a tag of an organisation. The name is normalised like the web form ' \
           '(trimmed, lowercased). Another tag already holding the name is refused ' \

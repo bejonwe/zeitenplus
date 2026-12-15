@@ -78,6 +78,13 @@ end
 
 namespace :zeitenplus do
   namespace :db do
+    desc 'Move legacy zeitenplus versions from schema_migrations to plus_schema_migrations'
+    task reconcile_legacy_versions: :environment do
+      next unless defined?(Zeitenplus) && Zeitenplus.enabled?
+
+      Zeitenplus::Boot.reconcile_legacy_versions!
+    end
+
     desc 'Run pending zeitenplus engine migrations'
     task migrate: :environment do
       next unless defined?(Zeitenplus) && Zeitenplus.enabled?
@@ -87,8 +94,10 @@ namespace :zeitenplus do
   end
 end
 
+Rake::Task['db:migrate'].enhance(['zeitenplus:db:reconcile_legacy_versions']) if Rake::Task.task_defined?('db:migrate')
+
 if Rake::Task.task_defined?('db:prepare')
-  Rake::Task['db:prepare'].enhance do
+  Rake::Task['db:prepare'].enhance(['zeitenplus:db:reconcile_legacy_versions']) do
     Rake::Task['zeitenplus:db:migrate'].invoke
   end
 end

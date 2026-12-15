@@ -30,6 +30,10 @@ module Zeitenplus
         'delete_time_session'
       end
 
+      def self.foreign_text
+        nil
+      end
+
       def self.description
         'Deletes one time entry by its UUID (soft delete: it disappears from the lists and ' \
           'from totals, and the row is kept for billing history). Requires confirm: true — ' \

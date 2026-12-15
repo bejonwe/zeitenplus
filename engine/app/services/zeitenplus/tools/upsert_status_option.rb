@@ -21,6 +21,10 @@ module Zeitenplus
         'upsert_status_option'
       end
 
+      def self.foreign_text
+        'project names and status option labels'
+      end
+
       def self.description
         'Adds or updates ONE option (a status) of a project\'s status field: its value key, label, ' \
           'colour and status system functions (is_open, is_in_progress, is_completed, ...). ' \

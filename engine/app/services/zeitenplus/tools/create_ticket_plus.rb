@@ -32,6 +32,10 @@ module Zeitenplus
         'create_ticket_plus'
       end
 
+      def self.foreign_text
+        'ticket titles, tag names and the names of people'
+      end
+
       def self.description
         'Creates a ticket in the project with optional parent_id (to create a sub-task), ' \
           'assignees, an initial status and tags in ONE call. Requires a title; ticket_type ' \

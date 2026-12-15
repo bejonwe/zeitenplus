@@ -34,6 +34,10 @@ module Zeitenplus
         'create_project'
       end
 
+      def self.foreign_text
+        'the name of the organisation'
+      end
+
       def self.description
         'Creates a project in an organisation, with the default ticket attributes and smart folders ' \
           'the web form creates. Returns the project as JSON (id, name, description, archived, ' \

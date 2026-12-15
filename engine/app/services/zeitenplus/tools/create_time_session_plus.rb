@@ -32,6 +32,10 @@ module Zeitenplus
         'create_time_session_plus'
       end
 
+      def self.foreign_text
+        nil
+      end
+
       def self.description
         'Books time on a ticket (identified by its UUID) for you, the token owner. Give ' \
           'the duration as duration ("1:30" for hours:minutes, "90" for minutes, "1.5" for ' \

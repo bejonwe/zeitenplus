@@ -35,6 +35,10 @@ module Zeitenplus
         'reply_by_email'
       end
 
+      def self.foreign_text
+        'the project name, sender address and inbound email reference'
+      end
+
       def self.description
         'Replies to a ticket by email: writes a comment marked as sent by email and ' \
           'enqueues the signed n8n webhook that sends it to the ticket creator. Name ' \

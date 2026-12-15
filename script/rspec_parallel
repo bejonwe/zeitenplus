@@ -51,8 +51,13 @@ base_db = base_uri.path.delete_prefix('/')
 
 source_conn = PG.connect(base_uri.to_s)
 versions = source_conn.exec('SELECT version FROM schema_migrations ORDER BY version').column_values(0).join(',')
+plus_versions = if source_conn.exec("SELECT to_regclass('public.plus_schema_migrations')").getvalue(0, 0)
+                  source_conn.exec('SELECT version FROM plus_schema_migrations ORDER BY version').column_values(0).join(',')
+                else
+                  ''
+                end
 meta = source_conn.exec('SELECT key, value FROM ar_internal_metadata ORDER BY key').values.flatten.join(',')
-source_sig = Digest::SHA256.hexdigest("#{versions}|#{meta}")
+source_sig = Digest::SHA256.hexdigest("#{versions}|#{plus_versions}|#{meta}")
 source_conn.close
 
 admin_uri = base_uri.dup

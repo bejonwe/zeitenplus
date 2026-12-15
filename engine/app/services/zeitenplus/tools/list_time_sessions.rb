@@ -27,6 +27,10 @@ module Zeitenplus
         'list_time_sessions'
       end
 
+      def self.foreign_text
+        'time entry descriptions, tag names and the names of people'
+      end
+
       def self.description
         'Lists booked time entries as JSON, newest first, across every organisation and ' \
           'project this token may see, narrowed by the same visibility rule as the web ' \

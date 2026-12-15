@@ -31,6 +31,10 @@ module Zeitenplus
         'update_project'
       end
 
+      def self.foreign_text
+        "the project's name and description, and the name of the organisation"
+      end
+
       def self.description
         'Changes a project name or description (at least one). Returns the project as JSON in the ' \
           'shape of list_projects. A project outside this token answers not_found; a name already used ' \

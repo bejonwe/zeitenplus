@@ -40,6 +40,10 @@ module Zeitenplus
         'move_ticket'
       end
 
+      def self.foreign_text
+        "the ticket's title, the names of people and project names"
+      end
+
       def self.description
         'Moves ONE ticket into another project of the same organisation. Address the ticket by ' \
           'ticket_id (UUID) or by number (the "#187" users see, unique within the project); ' \

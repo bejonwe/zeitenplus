@@ -12,6 +12,17 @@ module Zeitenplus
     AUTOLOAD_DIRS = %w[app/controllers app/helpers app/jobs app/mailers app/models
                        app/policies app/services app/validators].freeze
 
+    # Versions that shipped before Zeiten+ moved its migration ledger out of
+    # Rails' shared `schema_migrations` into `plus_schema_migrations`.
+    LEGACY_MIGRATIONS = {
+      '20261203120000' => 'plus_token_permissions',
+      '20261203120100' => 'plus_external_refs',
+      '20261203120200' => 'plus_email_routing_rules',
+      '20261203130000' => 'plus_time_session_spans',
+      '20261208120000' => 'plus_active_time_sessions'
+    }.freeze
+    COLLIDING_UPSTREAM_VERSION = '20261208120000'
+
     def self.install!(app)
       require 'zeitenplus/engine'
       engine = Zeitenplus::Engine
@@ -33,22 +44,71 @@ module Zeitenplus
     # every registered migration path, which would mark older `plus_*`
     # timestamps as run without creating their tables once an upstream release
     # carries a newer schema version. Engine migrations run through their own
-    # MigrationContext via `bin/rails zeitenplus:db:migrate` instead.
+    # MigrationContext backed by `plus_schema_migrations` via
+    # `bin/rails zeitenplus:db:migrate` instead.
     def self.migration_paths(engine = Zeitenplus::Engine)
       [engine.root.join('db/migrate').to_s]
+    end
+
+    def self.schema_migration(pool = ActiveRecord::Base.connection_pool)
+      require 'zeitenplus/schema_migration'
+      Zeitenplus::SchemaMigration.new(pool)
     end
 
     def self.migration_context(pool = ActiveRecord::Base.connection_pool)
       ActiveRecord::MigrationContext.new(
         migration_paths,
-        pool.schema_migration,
+        schema_migration(pool),
         pool.internal_metadata
       )
     end
 
+    def self.reconcile_legacy_versions!(pool = ActiveRecord::Base.connection_pool)
+      pool.with_connection do |connection|
+        core_sm = pool.schema_migration
+        next unless core_sm.table_exists?
+
+        legacy_tables = LEGACY_MIGRATIONS.select { |_version, table_name| connection.data_source_exists?(table_name) }
+        next if legacy_tables.empty?
+
+        plus_sm = schema_migration(pool)
+        plus_sm.create_table
+        recorded_plus = plus_sm.versions
+        recorded_core = core_sm.versions
+        core_file_versions = core_migration_versions
+
+        legacy_tables.each_key do |version|
+          plus_sm.create_version(version) unless recorded_plus.include?(version)
+          next unless recorded_core.include?(version)
+
+          if !core_file_versions.include?(version) ||
+             (version == COLLIDING_UPSTREAM_VERSION && !colliding_upstream_migration_applied?(connection))
+            core_sm.delete_version(version)
+          end
+        end
+      end
+    rescue ActiveRecord::NoDatabaseError, ActiveRecord::ConnectionNotEstablished
+      nil
+    end
+
     def self.migrate!(pool = ActiveRecord::Base.connection_pool)
+      reconcile_legacy_versions!(pool)
+      schema_migration(pool).create_table
       migration_context(pool).migrate
     end
+
+    def self.core_migration_versions
+      Rails.application.config.paths['db/migrate'].flat_map do |dir|
+        Dir.glob(Rails.root.join(dir.to_s, '*.rb')).filter_map { |path| File.basename(path)[/\A(\d+)_/, 1] }
+      end.uniq
+    end
+    private_class_method :core_migration_versions
+
+    def self.colliding_upstream_migration_applied?(connection)
+      connection.data_source_exists?('conversation_invitations') &&
+        connection.column_exists?(:conversation_invitations, :sent_at)
+    end
+    private_class_method :colliding_upstream_migration_applied?
 
     def self.add_autoload_paths(engine)
       dirs = AUTOLOAD_DIRS.map { |dir| engine.root.join(dir).to_s }.select { |dir| File.directory?(dir) }

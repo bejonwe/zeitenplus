@@ -33,6 +33,8 @@ RSpec.describe 'engine boot', type: :request do
     expect(paths).not_to include(engine_migrate)
     expect(paths).not_to include(Rails.root.join('plus/engine/db/migrate').to_s)
     expect(Zeitenplus::Boot.migration_paths).to include(engine_migrate)
+    expect(Zeitenplus::Boot.schema_migration.table_name).to eq('plus_schema_migrations')
+    expect(Zeitenplus::Boot.migration_context.schema_migration.table_name).to eq('plus_schema_migrations')
   end
 
   it 'puts the engine javascript on the asset path and in the import map' do

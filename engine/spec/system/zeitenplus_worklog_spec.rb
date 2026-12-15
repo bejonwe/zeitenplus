@@ -22,10 +22,13 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
     end
   end
 
-  let(:today) { Date.new(2026, 12, 9) } # Wednesday
+  let(:today) { Time.find_zone!('Europe/Berlin').today }
 
   around do |example|
-    travel_to(Time.find_zone!('Europe/Berlin').local(2026, 12, 9, 11, 30, 0)) do
+    # Pick a Wednesday in the future relative to real wall-clock time so
+    # Chrome's Date.now() stays before the server's Devise session-timeout deadline.
+    wednesday = Time.find_zone!('Europe/Berlin').today.next_occurring(:wednesday)
+    travel_to(Time.find_zone!('Europe/Berlin').local(wednesday.year, wednesday.month, wednesday.day, 11, 30, 0)) do
       example.run
     end
   end
@@ -89,13 +92,13 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
       date: today, duration: 30, description: 'Quick unscheduled call'
     )
 
-    # Monday Dec 7 booking & Saturday Dec 12 weekend booking
+    # Monday booking & Saturday weekend booking
     s_monday = book(
-      date: Date.new(2026, 12, 7), duration: 45, start_time: '08:30', end_time: '09:15',
+      date: today - 2, duration: 45, start_time: '08:30', end_time: '09:15',
       description: 'Monday kickoff'
     )
     s_weekend = book(
-      date: Date.new(2026, 12, 12), duration: 90, start_time: '10:00', end_time: '11:30',
+      date: today + 3, duration: 90, start_time: '10:00', end_time: '11:30',
       description: 'Saturday deploy'
     )
 
@@ -155,10 +158,10 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
     # 6. Prev / Today navigation and Day-header drilldown
     find("a[aria-label='#{I18n.t('zeitenplus.worklog.toolbar.prev')}']").click
     expect(page).to have_no_css(".zp-wl-block[data-time-session-id='#{s_overlap_a.id}']", wait: 10)
-    expect(page).to have_current_path(/date=2026-12-02/, wait: 10)
+    expect(page).to have_current_path(/date=#{Regexp.escape((today - 7).iso8601)}/, wait: 10)
     find('.zp-wl-nav-btn', text: I18n.t('zeitenplus.worklog.toolbar.today')).click
     expect(page).to have_css(".zp-wl-block[data-time-session-id='#{s_overlap_a.id}']", wait: 10)
-    expect(page).to have_current_path(/date=2026-12-09/, wait: 10)
+    expect(page).to have_current_path(/date=#{Regexp.escape(today.iso8601)}/, wait: 10)
 
     # Drilldown via Wednesday day header into Day view
     find('.zp-wl-cal-day-head--today .zp-wl-cal-day-link').click

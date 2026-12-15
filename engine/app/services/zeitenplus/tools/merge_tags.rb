@@ -13,6 +13,10 @@ module Zeitenplus
         'merge_tags'
       end
 
+      def self.foreign_text
+        'tag names'
+      end
+
       def self.description
         'Merges a tag into another tag of the same organisation: every entry is retagged ' \
           'with the target (an entry carrying both keeps one), saved filters naming the ' \
