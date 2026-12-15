@@ -12,6 +12,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: upstream-upgrade
@@ -19,6 +20,7 @@ concurrency:
 
 jobs:
   check-upgrade:
+    if: github.event_name == 'workflow_dispatch' || github.repository == 'bejonwe/zeitenplus'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -53,6 +55,9 @@ jobs:
           if [ "${CURRENT}" = "${TARGET}" ]; then
             echo "up_to_date=true" >> "${GITHUB_OUTPUT}"
             echo "UPSTREAM_VERSION is already at ${CURRENT}."
+          elif [ -z "${INPUT_TAG}" ] && [ "$(printf '%s\n%s\n' "${CURRENT}" "${TARGET}" | sort -V | tail -n 1)" = "${CURRENT}" ]; then
+            echo "up_to_date=true" >> "${GITHUB_OUTPUT}"
+            echo "UPSTREAM_VERSION (${CURRENT}) is already newer than latest upstream tag (${TARGET}); refusing automatic downgrade."
           else
             echo "up_to_date=false" >> "${GITHUB_OUTPUT}"
             echo "Upgrade available: ${CURRENT} -> ${TARGET}"
@@ -60,27 +65,44 @@ jobs:
 
       - name: Open upgrade pull request
         if: steps.tag.outputs.up_to_date == 'false'
+        env:
+          TARGET: ${{ steps.tag.outputs.target }}
+          CURRENT: ${{ steps.tag.outputs.current }}
+          HAS_BOT_TOKEN: ${{ secrets.UPGRADE_BOT_TOKEN != '' }}
         run: |
-          TARGET="${{ steps.tag.outputs.target }}"
-          CURRENT="${{ steps.tag.outputs.current }}"
           BRANCH="upgrade/${TARGET}"
+
+          existing_pr="$(gh pr list --head "${BRANCH}" --state open --json number,url --jq 'if length > 0 then "#\(.[0].number) (\(.[0].url))" else "" end')"
+          if [ -n "${existing_pr}" ]; then
+            echo "Open pull request ${existing_pr} already exists for ${BRANCH}; skipping branch update to preserve commits and CI checks."
+            exit 0
+          fi
 
           git config user.name "zeitenplus-bot"
           git config user.email "zeitenplus-bot@users.noreply.github.com"
           git switch -c "${BRANCH}"
           printf '%s\n' "${TARGET}" > UPSTREAM_VERSION
           sed -i -E "s/^ARG UPSTREAM_TAG=.*/ARG UPSTREAM_TAG=${TARGET}/" Dockerfile
+          ./script/release check
           git add UPSTREAM_VERSION Dockerfile
           git commit -m "chore(upstream): bump UPSTREAM_VERSION to ${TARGET}"
-          git push --force origin "${BRANCH}"
 
-          existing="$(gh pr list --head "${BRANCH}" --state open --json number --jq 'length')"
-          if [ "${existing}" = "0" ]; then
-            gh pr create \
-              --base main \
-              --head "${BRANCH}" \
-              --title "chore(upstream): upgrade to ${TARGET}" \
-              --body "Automated upstream release bump from \`${CURRENT}\` to \`${TARGET}\`. CI checks the engine suite, upstream guards, and derived Docker image boot. After merging, cut a patch release with \`./script/release prepare patch --upstream-only\`."
+          if git ls-remote --exit-code --heads origin "${BRANCH}" >/dev/null 2>&1; then
+            git fetch --no-tags --depth=1 origin "refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}"
+            git push --force-with-lease="refs/heads/${BRANCH}:$(git rev-parse "refs/remotes/origin/${BRANCH}")" origin "${BRANCH}"
           else
-            echo "Pull request for ${BRANCH} already exists; branch updated."
+            git push origin "${BRANCH}"
+          fi
+
+          gh pr create \
+            --base main \
+            --head "${BRANCH}" \
+            --title "chore(upstream): upgrade to ${TARGET}" \
+            --body "Automated upstream release bump from \`${CURRENT}\` to \`${TARGET}\`. CI checks the engine suite, upstream guards, and derived Docker image boot. After merging, cut a patch release with \`./script/release prepare patch --upstream-only\`."
+
+          if [ "${HAS_BOT_TOKEN}" != "true" ]; then
+            echo "::notice::UPGRADE_BOT_TOKEN is not configured; dispatching CI via workflow_dispatch on ${BRANCH} because pull_request runs from github-actions[bot] require manual approval."
+            if ! gh workflow run ci.yml --ref "${BRANCH}" -f full_guards=true; then
+              echo "::warning::Failed to dispatch ci.yml for ${BRANCH}; approve the pull_request workflow run manually or configure UPGRADE_BOT_TOKEN."
+            fi
           fi
