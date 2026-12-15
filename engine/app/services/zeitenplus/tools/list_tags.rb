@@ -27,6 +27,10 @@ module Zeitenplus
         'list_tags'
       end
 
+      def self.foreign_text
+        'tag names'
+      end
+
       def self.description
         'Lists the tags of one organisation as JSON, by name. Each row carries id, name, ' \
           'usage counts per type (tickets, time_entries, notes, documents) and uses_count. ' \

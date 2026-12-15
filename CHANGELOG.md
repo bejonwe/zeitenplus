@@ -8,8 +8,13 @@ two-axis versioning (`SemVer` for Zeiten+ paired with the pinned Lalabase CalVer
 
 ## [Unreleased]
 
+### Changed
+
+- Updated pinned upstream Lalabase release to `2026.12.2`, implemented `self.foreign_text` metadata across all 17 MCP+ tools, and included core `push` metadata in `GET /api/plus/v1/me`.
+
 ### Fixed
 
+- Isolated Zeiten+ engine migrations into a dedicated `plus_schema_migrations` table (`Zeitenplus::SchemaMigration`) with automatic reconciliation of legacy `schema_migrations` entries (`zeitenplus:db:reconcile_legacy_versions`) before `db:migrate` and `db:prepare`, preventing timestamp collisions with upstream migrations such as `20261208120000`.
 - Compact (`<= 30m`) one-line worklog calendar blocks now display the clickable ticket/meeting link (or project name fallback) behind a divider to the right of the time span instead of hiding them via vertical height container queries.
 
 ## [0.17.0] - 2026-12-08 (Lalabase 2026.12.1)

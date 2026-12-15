@@ -13,6 +13,10 @@ module Zeitenplus
         'delete_tag'
       end
 
+      def self.foreign_text
+        "the tag's name"
+      end
+
       def self.description
         'Deletes a tag from the whole organisation: its taggings on tickets, time entries, ' \
           'notes and documents are removed and the tag is gone. Needs confirm: true; a call ' \

@@ -32,6 +32,10 @@ module Zeitenplus
         'update_time_session'
       end
 
+      def self.foreign_text
+        'time entry descriptions, tag names and the names of people'
+      end
+
       def self.description
         'Updates one time entry by its UUID. Only the fields you give change: occurred_on ' \
           '(YYYY-MM-DD or an ISO 8601 timestamp), duration_minutes (a whole number, at most ' \

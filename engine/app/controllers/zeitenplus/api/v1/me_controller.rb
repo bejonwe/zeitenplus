@@ -23,6 +23,10 @@ module Zeitenplus
               scoped_organisations: serialize_scoped_organisations(current_token),
               api_version: ::Api::V1::Capabilities::API_VERSION,
               capabilities: ::Api::V1::Capabilities.names,
+              push: {
+                enabled: ::SystemSetting.push_delivery_enabled?,
+                hosts: ::Lalabase::InstanceSettings.push_hosts
+              },
               plus_version: Zeitenplus::VERSION,
               admin_writes: Zeitenplus::Permissions.admin_writes?(current_token)
             }

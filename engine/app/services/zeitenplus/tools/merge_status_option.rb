@@ -17,6 +17,10 @@ module Zeitenplus
         'merge_status_option'
       end
 
+      def self.foreign_text
+        "the project's name and status option labels"
+      end
+
       def self.description
         'Merges one status option into another in a project: every ticket with the `from` value ' \
           'is moved to `into`, then the `from` option is removed. Returns the number of tickets moved.'

@@ -40,9 +40,12 @@ version newer than the `plus_*` migration timestamps (`20261203…`), including 
 `config.paths['db/migrate']` would mark the plus migrations as run without creating their tables.
 
 `Zeitenplus::Boot` deliberately leaves `config.paths['db/migrate']` untouched and runs engine
-migrations through its own `ActiveRecord::MigrationContext` via `bin/rails zeitenplus:db:migrate`
-(automatically appended to `db:prepare` via `Rake::Task['db:prepare'].enhance`). Existing databases
-that already recorded those versions in `schema_migrations` remain idempotent.
+migrations through its own `ActiveRecord::MigrationContext` backed by a dedicated
+`plus_schema_migrations` table (`Zeitenplus::SchemaMigration`) via `bin/rails zeitenplus:db:migrate`
+(automatically appended to `db:prepare` via `Rake::Task['db:prepare'].enhance`). Before `db:migrate`
+and `db:prepare` run, `zeitenplus:db:reconcile_legacy_versions` migrates legacy `plus_*` version
+entries out of `schema_migrations` into `plus_schema_migrations` so colliding upstream timestamps
+(such as `20261208120000`) remain free for upstream migrations on existing production databases.
 `engine/spec/migrations/fresh_database_prepare_spec.rb` guards against regression.
 
 ## D5 — Defer engine route drawing to `app.routes.append`

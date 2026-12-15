@@ -68,6 +68,7 @@ RSpec.describe 'R9 organisation admin writes', type: :request do
     let(:admin_tool) do
       Class.new(Zeitenplus::Tools::Base) do
         def self.tool_name = 'plus_spec_admin_tool'
+        def self.foreign_text = nil
         def self.description = 'An admin tool that exists only in this spec.'
         def self.input_schema = { type: 'object', properties: {} }
         def self.admin? = true

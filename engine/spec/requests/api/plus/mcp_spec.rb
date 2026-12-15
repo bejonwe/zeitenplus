@@ -51,6 +51,7 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
   it 'appends a plus tool after every core tool' do
     fake = Class.new(Zeitenplus::Tools::Base) do
       def self.tool_name = 'plus_spec_tool'
+      def self.foreign_text = nil
       def self.description = 'A tool that exists only in this spec.'
       def self.input_schema = { type: 'object', properties: {} }
       def self.execute(*, **) = ::Lalabase::Tools::Result.new(content: 'ok')
@@ -65,6 +66,7 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
   it 'hides a mutating plus tool from a read-only token' do
     fake = Class.new(Zeitenplus::Tools::Base) do
       def self.tool_name = 'plus_spec_write'
+      def self.foreign_text = nil
       def self.description = 'A write that exists only in this spec.'
       def self.input_schema = { type: 'object', properties: {} }
       def self.mutating? = true
@@ -85,6 +87,7 @@ RSpec.describe 'POST /api/plus/mcp', type: :request do
   it 'hides an admin tool from a token without the plus admin permission' do
     fake = Class.new(Zeitenplus::Tools::Base) do
       def self.tool_name = 'plus_spec_admin'
+      def self.foreign_text = nil
       def self.description = 'An admin tool that exists only in this spec.'
       def self.input_schema = { type: 'object', properties: {} }
       def self.admin? = true

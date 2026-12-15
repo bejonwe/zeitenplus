@@ -39,6 +39,10 @@ module Zeitenplus
         'set_ticket_tags'
       end
 
+      def self.foreign_text
+        "the ticket's title and tag names"
+      end
+
       def self.description
         'Adds and/or removes tag names on one ticket, addressed by ticket_id (UUID) or by ' \
           'project_id and number ("#42"). Adding a name the ticket already has and removing one ' \

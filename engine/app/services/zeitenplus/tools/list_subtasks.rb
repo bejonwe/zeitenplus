@@ -27,6 +27,10 @@ module Zeitenplus
         'list_subtasks'
       end
 
+      def self.foreign_text
+        'ticket titles and the names of people'
+      end
+
       def self.description
         'Lists a ticket\'s direct sub-tasks as JSON, ordered by ticket number. Address the ' \
           'parent ticket by ticket_id (UUID) or by number ("187" or "#187" within the scoped ' \
