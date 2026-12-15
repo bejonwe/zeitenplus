@@ -8,6 +8,8 @@ two-axis versioning (`SemVer` for Zeiten+ paired with the pinned Lalabase CalVer
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-15 (Lalabase 2026.12.2)
+
 ### Changed
 
 - Updated pinned upstream Lalabase release to `2026.12.2`, implemented `self.foreign_text` metadata across all 17 MCP+ tools, and included core `push` metadata in `GET /api/plus/v1/me`.
