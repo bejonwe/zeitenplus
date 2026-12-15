@@ -5,8 +5,15 @@
 ## Normal upgrade workflow
 
 1. **Bump the pin:** [`.github/workflows/upstream-upgrade.yml`](../.github/workflows/upstream-upgrade.yml)
-   checks daily for the newest upstream `20*` release tag and opens a pull request updating
-   `UPSTREAM_VERSION` and `Dockerfile` `ARG UPSTREAM_TAG` (or update both manually and open a PR).
+   checks daily for the newest upstream `20*` release tag, refuses automatic downgrades, and
+   opens a pull request updating `UPSTREAM_VERSION` and `Dockerfile` `ARG UPSTREAM_TAG` (or
+   update both manually and open a PR). When an open upgrade PR already exists for the target
+   tag, the workflow exits without committing or pushing so human fixes and CI checks stay
+   intact. Configure an optional `UPGRADE_BOT_TOKEN` repository secret (fine-grained PAT or
+   GitHub App token with `Contents: Read and write` and `Pull requests: Read and write`) so bot
+   PRs trigger native `pull_request` CI directly; otherwise it falls back to `GITHUB_TOKEN` and
+   automatically dispatches `ci.yml` (`full_guards=true`) via `workflow_dispatch` on the new
+   branch.
 2. **CI decides:** [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs:
    * `./script/upstream` to clone the target tag and link `engine/` and `overlay/`
    * `bin/rails db:schema:load zeitenplus:db:migrate` (plus `tailwindcss:build` when uncached)

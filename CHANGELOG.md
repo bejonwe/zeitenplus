@@ -14,6 +14,7 @@ two-axis versioning (`SemVer` for Zeiten+ paired with the pinned Lalabase CalVer
 
 ### Fixed
 
+- Fixed GitHub Actions workflows so `upstream-upgrade.yml` skips open upgrade PRs instead of force-pushing over commits/CI checks, prevents automatic downgrades, uses `--force-with-lease`, and dispatches `ci.yml` (`full_guards=true`) via `workflow_dispatch` when `UPGRADE_BOT_TOKEN` is unset; gated `ci.yml`'s `publish` job on `changes` and serialized `release.yml` runs with `concurrency`.
 - Isolated Zeiten+ engine migrations into a dedicated `plus_schema_migrations` table (`Zeitenplus::SchemaMigration`) with automatic reconciliation of legacy `schema_migrations` entries (`zeitenplus:db:reconcile_legacy_versions`) before `db:migrate` and `db:prepare`, preventing timestamp collisions with upstream migrations such as `20261208120000`.
 - Compact (`<= 30m`) one-line worklog calendar blocks now display the clickable ticket/meeting link (or project name fallback) behind a divider to the right of the time span instead of hiding them via vertical height container queries.
 
