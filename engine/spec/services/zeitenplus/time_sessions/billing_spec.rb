@@ -310,6 +310,61 @@ RSpec.describe Zeitenplus::TimeSessions::Billing do
       expect(group_count).to eq(0)
       expect(in_org { TimeSession.where(id: ids(first, second)).pluck(:time_session_group_id) }).to eq([nil, nil])
     end
+
+    it 'maps a production RecordNotUnique (:internal_error) to concurrent_change when another writer took the invoice number' do
+      create_group(name: 'Racer', invoice_number: 'RE-RACE')
+      allow_any_instance_of(described_class).to receive(:load_group).and_return(nil)
+      allow(Rails.application.config.x.actors).to receive(:reraise_unexpected).and_return(false)
+      allow(TimeSessionGroupBillingService).to receive(:mark_as_billed)
+        .and_raise(ActiveRecord::RecordNotUnique, 'duplicate key')
+
+      outcome = bill(invoice_number: 'RE-RACE', time_session_ids: ids(first))
+
+      expect(outcome.refusal).to eq(:concurrent_change)
+      expect(in_org { TimeSessionGroup.where(invoice_number: 'RE-RACE').count }).to eq(1)
+      expect(in_org { first.reload.time_session_group_id }).to be_nil
+    end
+
+    it 'keeps internal_error when UpdateTimeSessionGroupBilling fails without an invoice number conflict' do
+      failure = Actors::BaseActor::Result.new(success: false, errors: ['db hiccup'], code: :internal_error)
+      allow(Actors::UpdateTimeSessionGroupBilling).to receive(:call).and_return(failure)
+
+      outcome = bill(invoice_number: 'RE-ERR', time_session_ids: ids(first))
+
+      expect(outcome.refusal).to eq(:internal_error)
+      expect(group_count).to eq(0)
+    end
+
+    it 'locks the group and requested sessions in canonical id order on writes, and not on dry_run' do
+      queries = []
+      callback = ->(_name, _start, _finish, _id, payload) { queries << payload[:sql] }
+
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+        bill(invoice_number: 'RE-LOCK', time_session_ids: ids(second, first))
+      end
+
+      expect(queries).to include(a_string_matching(/FROM "time_session_groups".*FOR UPDATE/m))
+      expect(queries).to include(a_string_matching(/FROM "time_sessions".*ORDER BY "time_sessions"\."id" ASC FOR UPDATE/m))
+
+      queries.clear
+      ActiveSupport::Notifications.subscribed(callback, 'sql.active_record') do
+        bill(invoice_number: 'RE-LOCK-DRY', time_session_ids: ids(second, first), dry_run: true)
+      end
+
+      expect(queries).not_to include(a_string_matching(/FOR UPDATE/))
+    end
+
+    it 'returns concurrent_change instead of raising KeyError when a session disappears before rows_for' do
+      allow_any_instance_of(described_class).to receive(:decide_and_write).and_wrap_original do |original, *args|
+        result = original.call(*args)
+        in_org { first.update_column(:deleted_at, Time.current) }
+        result
+      end
+
+      outcome = bill(invoice_number: 'RE-GONE', time_session_ids: ids(first), dry_run: true)
+
+      expect(outcome.refusal).to eq(:concurrent_change)
+    end
   end
 
   describe 'rights' do
@@ -339,6 +394,50 @@ RSpec.describe Zeitenplus::TimeSessions::Billing do
         bill(actor: finance, token: finance_token, invoice_number: 'RE-F', time_session_ids: ids(own, first))
       end.to raise_error(Pundit::NotAuthorizedError)
       expect(group_count).to eq(0)
+    end
+
+    it 'refuses a Finance user when an existing unbilled Abrechnung already holds another person\'s entry' do
+      own = create_plus_time_session(project: project, creator: finance)
+      group = create_group(name: 'Gemischt', invoice_number: 'RE-F-MIX')
+      put_in_group(group, first)
+
+      expect do
+        bill(actor: finance, token: finance_token, invoice_number: 'RE-F-MIX', time_session_ids: ids(own))
+      end.to raise_error(Pundit::NotAuthorizedError)
+
+      expect(in_org { group.reload.billed? }).to be(false)
+      expect(billing_state(first, own).values).to all(include(billed: false))
+    end
+
+    it 'refuses a Finance user on dry_run when an existing unbilled Abrechnung holds another person\'s entry' do
+      own = create_plus_time_session(project: project, creator: finance)
+      group = create_group(name: 'Gemischt', invoice_number: 'RE-F-MIX-DRY')
+      put_in_group(group, first)
+
+      expect do
+        bill(actor: finance, token: finance_token, invoice_number: 'RE-F-MIX-DRY',
+             time_session_ids: ids(own), dry_run: true)
+      end.to raise_error(Pundit::NotAuthorizedError)
+    end
+
+    it 'scopes already_billed totals to what a non-admin Finance user can see' do
+      viewer = create_plus_actor(organisation: organisation)
+      create_plus_time_permission(user: viewer, project: project) # own entries only
+      in_org do
+        role = create(:role, organisation: organisation, title: 'Buchhaltung')
+        Membership.find_by!(user: viewer, organisation: organisation).update!(role: role)
+      end
+      viewer_token = create_plus_token(user: viewer, organisation: organisation, read_only: false)
+      own = create_plus_time_session(project: project, creator: viewer, duration: 25)
+      group = create_group(name: 'RE-F-DONE')
+      put_in_group(group, own, first)
+      bill_group(group, 'RE-F-DONE')
+
+      outcome = bill(actor: viewer, token: viewer_token, invoice_number: 'RE-F-DONE', time_session_ids: ids(own))
+
+      expect(outcome).to be_success
+      expect(outcome.payload[:action]).to eq('already_billed')
+      expect(outcome.payload[:billing]).to include(time_session_count: 1, total_minutes: 25)
     end
 
     it 'refuses a plain member, even for their own entries' do
@@ -398,6 +497,49 @@ RSpec.describe Zeitenplus::TimeSessions::Billing do
         .to eq(:sessions_not_found)
     end
 
+    it 'refuses group_outside_reach when an existing unbilled Abrechnung holds entries outside a project-limited token' do
+      other_project = create_plus_project(organisation: organisation)
+      elsewhere = create_plus_time_session(project: other_project, creator: colleague, duration: 45)
+      group = create_group(name: 'Cross-Project', invoice_number: 'RE-SCOPE')
+      put_in_group(group, elsewhere)
+      token = create_plus_project_token(user: admin, organisation: organisation, projects: [project])
+
+      outcome = bill(token: token, invoice_number: 'RE-SCOPE', time_session_ids: ids(first))
+
+      expect(outcome.refusal).to eq(:group_outside_reach)
+      expect(outcome.message).not_to include(elsewhere.id)
+      expect(in_org { group.reload.billed? }).to be(false)
+      expect(billing_state(first, elsewhere).values).to all(include(billed: false))
+    end
+
+    it 'refuses group_outside_reach on dry_run when an existing unbilled Abrechnung holds entries outside reach' do
+      other_project = create_plus_project(organisation: organisation)
+      elsewhere = create_plus_time_session(project: other_project, creator: colleague, duration: 45)
+      group = create_group(name: 'Cross-Project', invoice_number: 'RE-SCOPE-DRY')
+      put_in_group(group, elsewhere)
+      token = create_plus_project_token(user: admin, organisation: organisation, projects: [project])
+
+      outcome = bill(token: token, invoice_number: 'RE-SCOPE-DRY', time_session_ids: ids(first), dry_run: true)
+
+      expect(outcome.refusal).to eq(:group_outside_reach)
+      expect(outcome.message).not_to include(elsewhere.id)
+    end
+
+    it 'scopes already_billed totals to the token project reach' do
+      other_project = create_plus_project(organisation: organisation)
+      elsewhere = create_plus_time_session(project: other_project, creator: colleague, duration: 45)
+      group = create_group(name: 'Cross-Project-Billed')
+      put_in_group(group, first, elsewhere)
+      bill_group(group, 'RE-SCOPE-DONE')
+      token = create_plus_project_token(user: admin, organisation: organisation, projects: [project])
+
+      outcome = bill(token: token, invoice_number: 'RE-SCOPE-DONE', time_session_ids: ids(first))
+
+      expect(outcome).to be_success
+      expect(outcome.payload[:action]).to eq('already_billed')
+      expect(outcome.payload[:billing]).to include(time_session_count: 1, total_minutes: 60)
+    end
+
     it 'answers sessions_not_found for a soft-deleted entry and an unknown id' do
       in_org { second.update_column(:deleted_at, Time.current) }
 
@@ -454,20 +596,26 @@ RSpec.describe Zeitenplus::TimeSessions::Billing do
       end
     end
 
-    it 'refuses invalid_time_session_ids for a repeated id' do
+    it 'refuses invalid_time_session_ids for a repeated id or invalid UTF-8' do
       expect(bill(invoice_number: 'RE-1', time_session_ids: [first.id, first.id.upcase]).refusal)
+        .to eq(:invalid_time_session_ids)
+      expect(bill(invoice_number: 'RE-1', time_session_ids: ["\xFF".dup.force_encoding('UTF-8')]).refusal)
         .to eq(:invalid_time_session_ids)
     end
 
-    it 'refuses invalid_billed_on for an unreadable or impossible date' do
-      %w[17.12.2026 2026-02-30 99999-01-01].each do |value|
+    it 'refuses invalid_billed_on for an unreadable, impossible, year-zero or invalid-UTF-8 date' do
+      ['17.12.2026', '2026-02-30', '99999-01-01', '0000-01-01', "\xFF".dup.force_encoding('UTF-8')].each do |value|
         expect(bill(invoice_number: 'RE-1', time_session_ids: ids(first), billed_on: value).refusal)
-          .to eq(:invalid_billed_on), value
+          .to eq(:invalid_billed_on), value.inspect
       end
     end
 
-    it 'refuses invalid_name for a name over 255 characters' do
+    it 'refuses invalid_name for a name over 255 characters or containing control characters' do
       expect(bill(invoice_number: 'RE-1', time_session_ids: ids(first), name: 'n' * 256).refusal)
+        .to eq(:invalid_name)
+      expect(bill(invoice_number: 'RE-1', time_session_ids: ids(first), name: "Dezember\u00001").refusal)
+        .to eq(:invalid_name)
+      expect(bill(invoice_number: 'RE-1', time_session_ids: ids(first), name: "Dezember\n1").refusal)
         .to eq(:invalid_name)
     end
 

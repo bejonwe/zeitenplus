@@ -128,6 +128,7 @@ en:
           one: "1 time entry is in another billing. Pass move_from_other_groups: true to move it."
           other: "%{count} time entries are in another billing. Pass move_from_other_groups: true to move them."
         invoice_already_billed: "The billing of this invoice number is already billed and does not hold every given time entry. Mark it as not billed in the web app first to add entries."
+        group_outside_reach: "The billing of this invoice number contains time entries outside this token's project scope."
         concurrent_change: "The billing or its time entries changed while this request ran. Try again."
       billed: "This time entry is already billed and cannot be changed."
       use_move_or_rebook: "The ticket belongs to another project. Move the ticket or book a new entry."

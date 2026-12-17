@@ -121,10 +121,10 @@ projection, its `time_sessions` the current rows. `time_sessions` holds one row 
 **Refusals** (REST 422 with `code: refused` and `reason`; MCP+ `lalabase/code: refused` and
 `lalabase/reason`): `invalid_invoice_number`, `invalid_time_session_ids`, `invalid_name`,
 `invalid_billed_on`, `invalid_flag`, `mixed_organisations`, `sessions_billed`,
-`sessions_in_other_group`, `invoice_already_billed`, `concurrent_change` (another write got there
-first; ask again). `sessions_not_found` is REST 404 / MCP+ `not_found` with that reason. Rights:
-REST 403 `admin_required` (no grant) or `forbidden`; MCP+ hides the tool without the grant and
-answers `forbidden`. No refusal text repeats a caller value.
+`sessions_in_other_group`, `invoice_already_billed`, `group_outside_reach`, `concurrent_change`
+(another write got there first; ask again). `sessions_not_found` is REST 404 / MCP+ `not_found`
+with that reason. Rights: REST 403 `admin_required` (no grant) or `forbidden`; MCP+ hides the
+tool without the grant and answers `forbidden`. No refusal text repeats a caller value.
 
 ## Session routes (browser, not token)
 

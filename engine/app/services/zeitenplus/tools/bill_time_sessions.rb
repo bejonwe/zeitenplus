@@ -49,11 +49,12 @@ module Zeitenplus
           'writes nothing, so a repeated call is safe. Refused with a reason: entries not found ' \
           '(sessions_not_found), of several organisations (mixed_organisations), billed outside this ' \
           'billing (sessions_billed), in another unbilled billing (sessions_in_other_group, unless ' \
-          'move_from_other_groups is true), or a billed billing that lacks some entries ' \
-          '(invoice_already_billed). dry_run: true checks everything and answers would_create_and_bill ' \
-          'or would_assign_and_bill without writing. Needs a token with admin writes and an Admin or ' \
-          'Finance user; a user who is not an admin bills only their own entries. Returns action, ' \
-          'dry_run, billing, other_session_ids and the time entries as JSON.'
+          'move_from_other_groups is true), a billed billing that lacks some entries ' \
+          '(invoice_already_billed), or an unbilled billing holding entries outside this token\'s ' \
+          'project scope (group_outside_reach). dry_run: true checks everything and answers ' \
+          'would_create_and_bill or would_assign_and_bill without writing. Needs a token with ' \
+          'admin writes and an Admin or Finance user; a user who is not an admin bills only their ' \
+          'own entries. Returns action, dry_run, billing, other_session_ids and the time entries as JSON.'
       end
 
       def self.input_schema
@@ -88,7 +89,11 @@ module Zeitenplus
           )
         end
 
-        input = symbolized(args).slice(*::Zeitenplus::TimeSessions::Billing::INPUT_KEYS)
+        raw_args = symbolized(args)
+        unknown = raw_args.keys - ::Zeitenplus::TimeSessions::Billing::INPUT_KEYS
+        return ::Lalabase::Tools::Result.invalid_input("unknown arguments: #{unknown.join(', ')}") if unknown.any?
+
+        input = raw_args.slice(*::Zeitenplus::TimeSessions::Billing::INPUT_KEYS)
         outcome = ::Zeitenplus::TimeSessions::Billing.call(
           actor: context.actor, reach: context.reach,
           authorize: ->(record, query) { authorize!(context, record, query) },

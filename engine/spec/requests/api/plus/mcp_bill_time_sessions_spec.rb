@@ -147,6 +147,16 @@ RSpec.describe 'MCP+ bill_time_sessions', type: :request do
       expect(group_count).to eq(1)
     end
 
+    it 'refuses unknown arguments instead of silently dropping them (e.g. dryRun typo)' do
+      result = call_tool({ invoice_number: 'RE-1', time_session_ids: [first.id], dryRun: true })
+
+      expect(result['isError']).to be(true)
+      expect(result.dig('_meta', 'lalabase/code')).to eq('invalid_input')
+      expect(result.dig('content', 0, 'text')).to include('dryRun')
+      expect(group_count).to eq(0)
+      expect(in_org { first.reload.billed? }).to be(false)
+    end
+
     it 'refuses with a code and a reason, without echoing the caller value' do
       result = call_tool({ invoice_number: 'RE 1', time_session_ids: [first.id] })
 
