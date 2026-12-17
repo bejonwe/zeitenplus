@@ -8,7 +8,7 @@ For end users and teams, Zeiten+ adds a personal **Zeiten+ worklog** (calendar &
 with daily/weekly/monthly KPIs), redesigned time-tracking dialogs with optional wall-clock
 `Start`/`End` times and quick duration presets, and a live **"Start working"** work timer across
 ticket lists, boards, headers, and the sidebar. For integrations and AI assistants, it adds an
-extended REST API (`/api/plus/v1`), an extended MCP server (`/api/plus/mcp`, all core tools plus 17
+extended REST API (`/api/plus/v1`), an extended MCP server (`/api/plus/mcp`, all core tools plus 18
 plus tools), token-gated organisation admin APIs, and email/webhook hooks — all reversible at any
 time via `ZEITENPLUS=0`.
 
@@ -136,17 +136,17 @@ Every endpoint authenticates with Lalabase personal access tokens, respects `cur
 </details>
 
 <details>
-<summary><strong>Extended MCP server for AI assistants (<code>/api/plus/mcp</code>)</strong> — Full core toolset plus 17 Zeiten+ tools over one endpoint</summary>
+<summary><strong>Extended MCP server for AI assistants (<code>/api/plus/mcp</code>)</strong> — Full core toolset plus 18 Zeiten+ tools over one endpoint</summary>
 
 Point MCP-capable clients (Claude, Cursor, custom agents, n8n workflows) at `POST /api/plus/mcp`
 using the same Lalabase personal access token:
 
-* **Drop-in superset:** Exposes every core Lalabase MCP tool in its pinned order, followed by 17
+* **Drop-in superset:** Exposes every core Lalabase MCP tool in its pinned order, followed by 18
   Zeiten+ tools (see [`engine/API.md`](engine/API.md)):
   * **Tickets & sub-tasks:** `create_ticket_plus`, `list_subtasks`, `set_ticket_tags`, `move_ticket`
     (with `dry_run` preflight)
   * **Time tracking:** `list_time_sessions`, `create_time_session_plus`, `update_time_session`,
-    `delete_time_session`
+    `delete_time_session`, `bill_time_sessions` (admin; with `dry_run`)
   * **Tags & projects (read + admin):** `list_tags`, `create_project`, `update_project`,
     `upsert_status_option` (with `apply_to_all_projects`), `merge_status_option`, `rename_tag`,
     `merge_tags`, `delete_tag`

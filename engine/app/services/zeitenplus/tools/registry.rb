@@ -28,7 +28,8 @@ module Zeitenplus
         Zeitenplus::Tools::ReplyByEmail,
         Zeitenplus::Tools::CreateTicketPlus,
         Zeitenplus::Tools::CreateTimeSessionPlus,
-        Zeitenplus::Tools::ListSubtasks
+        Zeitenplus::Tools::ListSubtasks,
+        Zeitenplus::Tools::BillTimeSessions
       ].freeze
     end
   end

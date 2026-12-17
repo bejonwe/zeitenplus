@@ -8,6 +8,10 @@ two-axis versioning (`SemVer` for Zeiten+ paired with the pinned Lalabase CalVer
 
 ## [Unreleased]
 
+### Added
+
+- Billing write-back: MCP+ tool `bill_time_sessions` (admin write) and `POST /api/plus/v1/time_sessions/bill` put time entries into the Abrechnung of one invoice number (created when missing) and mark it billed through the web's own actors, all-or-nothing, with `dry_run`, `move_from_other_groups`, an idempotent re-run (`already_billed`) and coded refusals (`invalid_invoice_number`, `sessions_not_found`, `mixed_organisations`, `sessions_billed`, `sessions_in_other_group`, `invoice_already_billed`, …). Needs a token with the `admin_writes` grant whose user is Admin or Finance. Zeiten+ time entry rows (REST and MCP+) now also carry `invoice_number` and `billing_id`.
+
 ### Fixed
 
 - Worklog calendar blocks of 31–55 minutes (e.g. a 45-minute meeting) no longer hide their clickable ticket/meeting link: when a block is too short for both, the link takes the place of the project name (blocks without a subject keep the project). Blocks too short for two rows (under 38px, i.e. under 38 minutes) now use the one-line compact layout instead of showing only the time. Density follows the rendered block height rather than fixed minute thresholds.
