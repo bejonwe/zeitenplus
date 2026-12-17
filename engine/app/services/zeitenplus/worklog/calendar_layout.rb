@@ -10,6 +10,12 @@ module Zeitenplus
       DEFAULT_END_HOUR = 18
       PX_PER_HOUR = 60
       MIN_BLOCK_HEIGHT_PX = 20
+      # The stacked (medium) layout needs its time row plus one text row:
+      # 2px borders + 6px padding + 13.2px time row + 2px gap + 14.4px text row.
+      # A shorter block renders as one compact line, which still carries the
+      # ticket/meeting link instead of clipping it.
+      MEDIUM_MIN_HEIGHT_PX = 38
+      FULL_MIN_HEIGHT_PX = 61
 
       Grid = Data.define(
         :start_hour,
@@ -152,18 +158,19 @@ module Zeitenplus
         col = item[:col]
         span = expand_col_span(entry, col, placed, column_count)
         span_minutes = entry.end_minutes - entry.start_minutes
+        height_px = [(span_minutes * @px_per_hour / 60.0).round, MIN_BLOCK_HEIGHT_PX].max
 
         PlacedBlock.new(
           entry: entry,
           top_px: ((entry.start_minutes - (start_hour * 60)) * @px_per_hour / 60.0).round,
-          height_px: [(span_minutes * @px_per_hour / 60.0).round, MIN_BLOCK_HEIGHT_PX].max,
+          height_px: height_px,
           left_pct: (col.to_f / column_count * 100.0).round(4),
           width_pct: (span.to_f / column_count * 100.0).round(4),
           column: col,
           column_count: column_count,
           col_span: span,
           overlapping: column_count > 1,
-          density: density_for(span_minutes)
+          density: density_for(height_px)
         )
       end
 
@@ -185,10 +192,10 @@ module Zeitenplus
         first.start_minutes < second.end_minutes && second.start_minutes < first.end_minutes
       end
 
-      def density_for(span_minutes)
-        if span_minutes <= 30
+      def density_for(height_px)
+        if height_px < MEDIUM_MIN_HEIGHT_PX
           :compact
-        elsif span_minutes <= 60
+        elsif height_px < FULL_MIN_HEIGHT_PX
           :medium
         else
           :full

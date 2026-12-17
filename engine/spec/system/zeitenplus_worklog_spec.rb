@@ -43,7 +43,7 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
 
   after { ActsAsTenant.current_tenant = nil }
 
-  def book(date:, duration:, start_time: nil, end_time: nil, ticket: nil, description: 'Work entry', tags: [])
+  def book(date:, duration:, start_time: nil, end_time: nil, ticket: nil, meeting: nil, description: 'Work entry', tags: [])
     ActsAsTenant.with_tenant(organisation) do
       occurred = Time.find_zone!('Europe/Berlin').local(date.year, date.month, date.day, 12, 0, 0)
       session = TimeSession.create!(
@@ -53,7 +53,8 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
         occurred_on: occurred,
         duration: duration,
         description: description,
-        ticket: ticket
+        ticket: ticket,
+        meeting: meeting
       )
 
       if start_time && end_time
@@ -421,5 +422,73 @@ RSpec.describe 'Zeiten+ worklog dashboard, calendar, and list', type: :system do
       wait: 10
     )
     expect(page).to have_text(ticket.title, wait: 10)
+  end
+
+  it 'keeps the meeting link visible in calendar blocks of every duration', :aggregate_failures do
+    user.update!(language_preference: 'en')
+    meeting = ActsAsTenant.with_tenant(organisation) do
+      create(:meeting, organisation: organisation, project: project, creator: user, title: 'Customer weekly sync')
+    end
+
+    # 31 and 37 render compact (one line), 38 is the first stacked (medium) block,
+    # 45 and 50 are the short medium blocks that used to drop their subject row.
+    meeting_blocks = {
+      31 => book(date: today, duration: 31, start_time: '08:00', end_time: '08:31', meeting: meeting),
+      37 => book(date: today, duration: 37, start_time: '09:00', end_time: '09:37', meeting: meeting),
+      38 => book(date: today, duration: 38, start_time: '10:00', end_time: '10:38', meeting: meeting),
+      45 => book(date: today, duration: 45, start_time: '11:00', end_time: '11:45', meeting: meeting),
+      50 => book(date: today, duration: 50, start_time: '12:00', end_time: '12:50', meeting: meeting),
+      60 => book(date: today, duration: 60, start_time: '13:00', end_time: '14:00', meeting: meeting),
+      90 => book(date: today, duration: 90, start_time: '14:00', end_time: '15:30', meeting: meeting)
+    }
+    project_only = book(date: today, duration: 45, start_time: '16:00', end_time: '16:45', description: 'No subject')
+
+    inspect_subjects = <<~JS
+      (() => Array.from(document.querySelectorAll('.zp-wl-block')).map((block) => {
+        const blockRect = block.getBoundingClientRect();
+        const visible = (el) => {
+          if (!el) return false;
+          const rect = el.getBoundingClientRect();
+          return getComputedStyle(el).display !== 'none' && rect.width > 20 && rect.height >= 10 &&
+            rect.bottom <= blockRect.bottom + 0.5 && rect.right <= blockRect.right + 0.5;
+        };
+        const projects = Array.from(block.querySelectorAll('.zp-wl-block-project'));
+        return {
+          id: block.dataset.timeSessionId,
+          linkVisible: visible(block.querySelector('a.zp-wl-subject-link')),
+          projectVisible: projects.some((el) => visible(el))
+        };
+      }))()
+    JS
+
+    page.driver.browser.manage.window.resize_to(1440, 1080)
+
+    [
+      [nil, 5],
+      [I18n.t('zeitenplus.worklog.toolbar.range_week', locale: :en), 7],
+      [I18n.t('zeitenplus.worklog.toolbar.range_day', locale: :en), 1]
+    ].each do |range_label, column_count|
+      if range_label
+        find('.zp-wl-segmented a', text: /\A#{Regexp.escape(range_label)}\b/).click
+      else
+        visit zeitenplus_organisation_worklog_path(organisation)
+      end
+      expect(page).to have_css('.zp-wl-cal-day-head', count: column_count, wait: 10)
+      expect(page).to have_css(".zp-wl-block[data-time-session-id='#{project_only.id}']", wait: 10)
+
+      by_id = page.evaluate_script(inspect_subjects).index_by { |block| block['id'] }
+      meeting_blocks.each do |minutes, session|
+        message = "#{minutes}m meeting block hid its link in a #{column_count}-column calendar"
+        expect(by_id.fetch(session.id)['linkVisible']).to be(true), message
+      end
+      expect(by_id.fetch(project_only.id)['projectVisible']).to be(true)
+    end
+
+    wait_for_stimulus('.zp-wl-workspace', 'plus--worklog')
+    find(".zp-wl-block[data-time-session-id='#{meeting_blocks.fetch(45).id}'] a.zp-wl-subject-link").click
+    expect(page).to have_current_path(
+      %r{/projects/#{Regexp.escape(project.id)}/meetings\?.*meeting_id=#{Regexp.escape(meeting.id)}}, wait: 10
+    )
+    expect(page).to have_no_css('.zp-wl-popover:not([hidden])')
   end
 end
