@@ -121,15 +121,27 @@ RSpec.describe Zeitenplus::Worklog::CalendarLayout do
     it 'clamps minimum block height and assigns density buckets' do
       tiny = build_entry(id: 'a1', start_minutes: 9 * 60, end_minutes: (9 * 60) + 10)
       thirty = build_entry(id: 'a2', start_minutes: 10 * 60, end_minutes: (10 * 60) + 30)
-      thirty_one = build_entry(id: 'a3', start_minutes: 11 * 60, end_minutes: (11 * 60) + 31)
-      sixty = build_entry(id: 'a4', start_minutes: 12 * 60, end_minutes: 13 * 60)
-      ninety = build_entry(id: 'a5', start_minutes: 14 * 60, end_minutes: (15 * 60) + 30)
+      thirty_seven = build_entry(id: 'a3', start_minutes: 11 * 60, end_minutes: (11 * 60) + 37)
+      thirty_eight = build_entry(id: 'a4', start_minutes: 12 * 60, end_minutes: (12 * 60) + 38)
+      sixty = build_entry(id: 'a5', start_minutes: 13 * 60, end_minutes: 14 * 60)
+      sixty_one = build_entry(id: 'a6', start_minutes: 15 * 60, end_minutes: (16 * 60) + 1)
 
-      grid = call_layout(entries_by_day: { monday => [tiny, thirty, thirty_one, sixty, ninety] })
+      grid = call_layout(entries_by_day: { monday => [tiny, thirty, thirty_seven, thirty_eight, sixty, sixty_one] })
       blocks = grid.columns[0].blocks
 
       expect(blocks[0].height_px).to eq(described_class::MIN_BLOCK_HEIGHT_PX)
-      expect(blocks.map(&:density)).to eq(%i[compact compact medium medium full])
+      expect(blocks.map(&:density)).to eq(%i[compact compact compact medium medium full])
+    end
+
+    it 'picks density from the rendered block height, not the booked minutes' do
+      thirty = build_entry(id: 'a7', start_minutes: 10 * 60, end_minutes: (10 * 60) + 30)
+      forty_six = build_entry(id: 'a8', start_minutes: 11 * 60, end_minutes: (11 * 60) + 46)
+
+      grid = call_layout(entries_by_day: { monday => [thirty, forty_six] }, px_per_hour: 80)
+      blocks = grid.columns[0].blocks
+
+      expect(blocks.map(&:height_px)).to eq([40, 61])
+      expect(blocks.map(&:density)).to eq(%i[medium full])
     end
   end
 

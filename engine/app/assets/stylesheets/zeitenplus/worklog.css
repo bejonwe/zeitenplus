@@ -1175,8 +1175,11 @@
   }
 }
 
+/* Too short for project and subject on rows of their own: the ticket/meeting
+   link wins and the project name yields, as in compact blocks. A block without
+   a subject keeps its project. */
 @container zp-block (max-height: 47px) {
-  .zp-wl-block:not(.zp-wl-block--compact) .zp-wl-block-subject {
+  .zp-wl-block:not(.zp-wl-block--compact) .zp-wl-block-project:has(+ .zp-wl-block-subject) {
     display: none;
   }
 }

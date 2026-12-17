@@ -8,6 +8,10 @@ two-axis versioning (`SemVer` for Zeiten+ paired with the pinned Lalabase CalVer
 
 ## [Unreleased]
 
+### Fixed
+
+- Worklog calendar blocks of 31–55 minutes (e.g. a 45-minute meeting) no longer hide their clickable ticket/meeting link: when a block is too short for both, the link takes the place of the project name (blocks without a subject keep the project). Blocks too short for two rows (under 38px, i.e. under 38 minutes) now use the one-line compact layout instead of showing only the time. Density follows the rendered block height rather than fixed minute thresholds.
+
 ## [0.17.1] - 2026-12-15 (Lalabase 2026.12.2)
 
 ### Changed
