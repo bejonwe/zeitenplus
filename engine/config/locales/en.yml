@@ -111,6 +111,25 @@ en:
           separator: "A tag name cannot contain a comma."
           too_long: "A tag name is at most %{max} characters long."
     time_sessions:
+      billing:
+        invalid_invoice_number: "The invoice number must be 1 to 64 characters long and contain no spaces."
+        invalid_time_session_ids: "time_session_ids must be a list of 1 to 500 distinct time entry UUIDs."
+        invalid_name: "The name of the billing must be text of at most 255 characters."
+        invalid_billed_on: "billed_on must be a date in the form YYYY-MM-DD."
+        invalid_flag: "dry_run and move_from_other_groups must be true or false."
+        sessions_not_found:
+          one: "1 time entry was not found."
+          other: "%{count} time entries were not found."
+        mixed_organisations: "The time entries belong to more than one organisation. Bill each organisation separately."
+        sessions_billed:
+          one: "1 time entry is already billed outside this invoice's billing."
+          other: "%{count} time entries are already billed outside this invoice's billing."
+        sessions_in_other_group:
+          one: "1 time entry is in another billing. Pass move_from_other_groups: true to move it."
+          other: "%{count} time entries are in another billing. Pass move_from_other_groups: true to move them."
+        invoice_already_billed: "The billing of this invoice number is already billed and does not hold every given time entry. Mark it as not billed in the web app first to add entries."
+        group_outside_reach: "The billing of this invoice number contains time entries outside this token's project scope."
+        concurrent_change: "The billing or its time entries changed while this request ran. Try again."
       billed: "This time entry is already billed and cannot be changed."
       use_move_or_rebook: "The ticket belongs to another project. Move the ticket or book a new entry."
       ticket_not_found: "No ticket of this entry's project was found."

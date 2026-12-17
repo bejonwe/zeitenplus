@@ -47,8 +47,9 @@ RSpec.describe 'MCP+ list_subtasks', type: :request do
     JSON.parse(result.dig('content', 0, 'text'))
   end
 
-  it 'is appended at the end of the registry and listed for both read-only and write tokens' do
-    expect(Zeitenplus::Tools::Registry::MCP.last).to eq(Zeitenplus::Tools::ListSubtasks)
+  it 'is appended after the earlier plus tools and listed last for both read-only and write tokens' do
+    registry = Zeitenplus::Tools::Registry::MCP
+    expect(registry.index(Zeitenplus::Tools::ListSubtasks)).to eq(registry.index(Zeitenplus::Tools::CreateTimeSessionPlus) + 1)
     expect(listed_tools(read_token).last).to eq('list_subtasks')
     expect(listed_tools(write_token).last).to eq('list_subtasks')
   end

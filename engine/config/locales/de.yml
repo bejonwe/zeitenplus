@@ -111,6 +111,25 @@ de:
           separator: "Ein Tag-Name darf kein Komma enthalten."
           too_long: "Ein Tag-Name ist höchstens %{max} Zeichen lang."
     time_sessions:
+      billing:
+        invalid_invoice_number: "Die Rechnungsnummer muss 1 bis 64 Zeichen lang sein und darf keine Leerzeichen enthalten."
+        invalid_time_session_ids: "time_session_ids muss eine Liste von 1 bis 500 verschiedenen Zeiteintrags-UUIDs sein."
+        invalid_name: "Der Name der Abrechnung muss ein Text mit höchstens 255 Zeichen sein."
+        invalid_billed_on: "billed_on muss ein Datum im Format JJJJ-MM-TT sein."
+        invalid_flag: "dry_run und move_from_other_groups müssen true oder false sein."
+        sessions_not_found:
+          one: "1 Zeiteintrag wurde nicht gefunden."
+          other: "%{count} Zeiteinträge wurden nicht gefunden."
+        mixed_organisations: "Die Zeiteinträge gehören zu mehr als einer Organisation. Rechne jede Organisation getrennt ab."
+        sessions_billed:
+          one: "1 Zeiteintrag ist bereits außerhalb der Abrechnung dieser Rechnung abgerechnet."
+          other: "%{count} Zeiteinträge sind bereits außerhalb der Abrechnung dieser Rechnung abgerechnet."
+        sessions_in_other_group:
+          one: "1 Zeiteintrag liegt in einer anderen Abrechnung. Mit move_from_other_groups: true wird er verschoben."
+          other: "%{count} Zeiteinträge liegen in einer anderen Abrechnung. Mit move_from_other_groups: true werden sie verschoben."
+        invoice_already_billed: "Die Abrechnung dieser Rechnungsnummer ist bereits abgerechnet und enthält nicht alle angegebenen Zeiteinträge. Setze sie zuerst in der Web-Oberfläche auf „nicht abgerechnet“, um Einträge hinzuzufügen."
+        group_outside_reach: "Die Abrechnung dieser Rechnungsnummer enthält Zeiteinträge außerhalb der Projektfreigabe dieses Tokens."
+        concurrent_change: "Die Abrechnung oder ihre Zeiteinträge haben sich während dieser Anfrage geändert. Bitte erneut versuchen."
       billed: "Dieser Zeiteintrag ist bereits abgerechnet und kann nicht geändert werden."
       use_move_or_rebook: "Das Ticket gehört zu einem anderen Projekt. Verschiebe das Ticket oder buche einen neuen Eintrag."
       ticket_not_found: "Kein Ticket in diesem Projekt gefunden."

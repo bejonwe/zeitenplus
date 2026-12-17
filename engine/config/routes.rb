@@ -20,6 +20,10 @@ Zeitenplus::Engine.routes.draw do
         end
       end
 
+      # Billing write-back — time entries into the Abrechnung of one invoice
+      # number, marked billed (admin). Declared before the resource routes.
+      post 'time_sessions/bill', to: 'time_session_billings#create', format: false
+
       # R6 — time entries: list, read, update, soft delete.
       resources :time_sessions, only: %i[index show update destroy]
 
