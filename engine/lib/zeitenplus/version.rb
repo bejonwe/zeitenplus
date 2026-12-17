@@ -2,5 +2,5 @@
 
 module Zeitenplus
   # Single source of truth for Zeiten+'s SemVer release version (see docs/VERSIONING.md).
-  VERSION = '0.17.1'
+  VERSION = '0.18.0'
 end
