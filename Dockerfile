@@ -2,7 +2,7 @@
 # check=error=true
 
 ARG BUILDPLATFORM
-ARG UPSTREAM_TAG=2026.12.2
+ARG UPSTREAM_TAG=2026.12.3
 
 FROM --platform=$BUILDPLATFORM ghcr.io/lalabase/lalabase:${UPSTREAM_TAG} AS assets
 
